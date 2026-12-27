@@ -446,6 +446,7 @@ def crop_all(sources: list[Path], landmarks, min_coverage: float, max_frames: in
              workers: int, model: Path | None):
     """One crop_clip result or Skip per source, in order. Only face tracking runs in parallel."""
     if workers > 1:
+        assert model is not None, "workers need the model path"
         with ProcessPoolExecutor(workers, initializer=_start_worker, initargs=(model,)) as pool:
             yield from pool.map(_crop_job, [(s, min_coverage, max_frames) for s in sources])
         return

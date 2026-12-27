@@ -78,7 +78,7 @@ out.mkdir(parents=True)
 for file in ("encoder_ctc.int8.onnx", "decoder_step.onnx", "tokens.json", "model.pth"):
     os.link(onnx / file, out / file)
 # The tokenizer records the paths it was trained from; clear them.
-spm = sentencepiece_model_pb2.ModelProto()
+spm = sentencepiece_model_pb2.ModelProto()  # pyrefly: ignore[missing-attribute]
 spm.ParseFromString((tree / "labels/unigram5000.model").read_bytes())
 spm.trainer_spec.ClearField("input")
 spm.trainer_spec.ClearField("model_prefix")

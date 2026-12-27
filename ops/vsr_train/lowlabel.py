@@ -23,6 +23,7 @@ import random
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -96,15 +97,17 @@ TEACHER_DIM = 768
 
 
 def vocabulary(units: str, decoder: bool) -> list[str]:
+    symbols: list[str]
     if units == "chars":
         symbols = list("abcdefghijklmnopqrstuvwxyz")
     else:
         symbols = sorted({phone for pron in LEXICON.values() for phone in pron})
-    return ["<blank>", *symbols, "|", *(["<eos>"] if decoder else [])]
+    tokens: list[str] = ["<blank>", *symbols, "|", *(["<eos>"] if decoder else [])]
+    return tokens
 
 
 def spell(word: str, units: str) -> list[str]:
-    return list(word) if units == "chars" else LEXICON[word]
+    return list(word) if units == "chars" else [str(phone) for phone in LEXICON[word]]
 
 
 def encode(words: list[str], units: str, vocab: list[str]) -> list[int]:
@@ -218,7 +221,7 @@ class Model(nn.Module):
 
 
 def build(auto_avsr: str, size: str, recipe: str, units: str, teacher: bool) -> tuple[dict, Model]:
-    config = {"size": size, "recipe": recipe, "units": units, "teacher": teacher, **RECIPES[recipe]}
+    config: dict[str, Any] = {"size": size, "recipe": recipe, "units": units, "teacher": teacher, **RECIPES[recipe]}
     config["vocab"] = vocabulary(units, config["decoder"])
     return config, Model(auto_avsr, config)
 
