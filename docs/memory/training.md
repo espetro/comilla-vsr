@@ -16,7 +16,7 @@ The runs so far put 90% of the loss on the attention decoder, trained on one or 
 
 ## GRID comparison
 
-Queued on 2026-12-27. It asks whether a training setup reads lips at all, which an hour of Spanish cannot show. GRID has a 51-word grammar, so its numbers say nothing about open speech. Guessing within the grammar gives about 80% WER.
+Started on 2026-12-27 and stopped the same day: `small-fixed-chars` finished, `full-current-chars` was stopped at epoch 14, and the other three never ran. It asks whether a training setup reads lips at all, which an hour of Spanish cannot show. GRID has a 51-word grammar, so its numbers say nothing about open speech. Guessing within the grammar gives about 80% WER.
 
 Eight speakers give 375 training sentences and 25 held-out sentences each (3,000 training sentences, about 2.5 hours). Speakers 1, 2, 20 and 22 are never trained on and give 50 sentences each. Every run starts from random weights, uses the same learning rate, schedule and 16 epochs, and is scored by `eval/run.py`.
 

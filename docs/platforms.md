@@ -50,7 +50,11 @@ Nothing has been tried on an IoT board or a custom SoC. What we know about the g
 3. Weights alone are 200 MB, plus activations, so microcontrollers are out of reach at this size.
 4. The 3D convolution at the front is the operator most often missing from vendor runtimes.
 
-A smaller model (33M parameters against 239M) is being tested on GRID and would be the better starting point for such a port.
+A smaller model (33M parameters against 239M) reached 43% WER on the GRID grammar and would be the better starting point for such a port.
+
+## Which engine
+
+Use ONNX Runtime. In one survey run on 2026-12-27, the unmodified encoder gave the expected text in ONNX Runtime for Python, Node and a headless browser (WASM). The browser took about 11 s of CPU inference for a 3 s clip, against about 3 s natively. These figures come from that single run and were not rechecked. The survey found no visual speech support in sherpa-onnx, ggml, llama.cpp, whisper.cpp, transformers or transformers.js.
 
 ## Getting the models
 

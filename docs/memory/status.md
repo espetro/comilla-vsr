@@ -2,9 +2,9 @@
 
 Updated 2026-12-27.
 
-## Direction
+## Paused
 
-After one to three per-language reference checkpoints are out, the work moves to an MIT or Apache-2.0 English base model that predicts phonemes and reaches accuracy comparable to published 2023 to 2026 base models. Every other language is then a fine-tune of that base. Details are in [english-base.md](english-base.md).
+Model training and data work stopped on 2026-12-27. Nothing is running or queued. What exists is published: three first checkpoints, the data and training code, and the results in [results.md](results.md). The next effort is a retrospective and publishing.
 
 ## Reference checkpoints
 
@@ -16,14 +16,14 @@ After one to three per-language reference checkpoints are out, the work moves to
 
 None of these reads lips. They record a starting point for each language under a clean licence.
 
-German clips are being cropped as a spare. No German training is planned.
+No German model was trained.
 
-## Next
+## If the work starts again
 
-1. Reconcile the English hour count, which differs between the decision log and the dataset manifest (see [data.md](data.md)).
-2. Build the English held-out set and score the app's current English model on it, which fixes the target as a number.
-3. GRID comparison, running now: training fixes, smaller model, phonemes and an audio teacher, one step at a time (see [training.md](training.md)). Port what wins to the language data trees before the next language or English run.
-4. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
-5. Point the harvesting machines at English and measure hours gained per day.
+1. The direction was an MIT or Apache-2.0 English base model that predicts phonemes, with every other language as a fine-tune of it ([english-base.md](english-base.md)).
+2. Reconcile the English hour count, which differs between the decision log and the dataset manifest ([data.md](data.md)).
+3. Build the English held-out set and score the app's current English model on it, which fixes the target as a number.
+4. Finish the GRID comparison, which stopped after one scored run ([training.md](training.md)).
+5. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
 
-`roadmap.md` does not yet reflect this direction.
+`roadmap.md` does not reflect this direction.
