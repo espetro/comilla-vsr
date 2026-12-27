@@ -47,7 +47,7 @@ def beam_search(log_probs: np.ndarray, units: str, vocab: list[str], beam: int =
     boundary = vocab.index("|")
     never = -np.inf
     # prefix -> [log p ending in blank, log p ending in a symbol, trie node, finished words]
-    beams = {(): [0.0, never, 0, ()]}
+    beams: dict[tuple, list] = {(): [0.0, never, 0, ()]}
     for frame in log_probs:
         frame = frame.tolist()
         following: dict[tuple, list] = {}
