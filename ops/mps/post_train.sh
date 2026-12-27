@@ -7,7 +7,7 @@
 # Runs as a coordinate job; every heavy step already lives behind the queue.
 set -euo pipefail
 
-REPO=/path/to/comilla
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
 TRAIN_JOB=${TRAIN_JOB:-507}
 CKPT_DIR=${CKPT_DIR:-/Volumes/external/agents/tmp/comilla-mps/exp-v1/vsr-mps-v1}
 UNITS=${UNITS:-/Volumes/external/agents/tmp/comilla-vsr-autoavsr/labels/unigram5000_units.txt}
