@@ -1,0 +1,44 @@
+name: Crates
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
+        with:
+          toolchain: stable
+      - name: Linux packages for ORT and optional tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libc++-dev libc++abi-dev clang ffmpeg
+      - name: Fetch the face models
+        shell: bash
+        run: crates/capture/scripts/fetch_models.sh
+      - name: Check ort-env
+        working-directory: crates/ort-env
+        run: |
+          cargo check --locked
+          cargo test --locked
+      - name: Check decode
+        working-directory: crates/decode
+        run: |
+          cargo check --locked
+          cargo test --locked
+      - name: Check capture
+        working-directory: crates/capture
+        run: |
+          cargo check --locked
+          cargo test --locked

@@ -102,3 +102,5 @@ Still to do:
 - [x] Recalibrate the openness thresholds in `Recording` (0.043 to start motion, 0.030 to sustain it). Measured on 8 GRID clips (2026-12-22, `tools/offset-study/openness.py`): the six-frame spread matches Vision (speech median ratio 1.031), so the Vision-tuned constants stay.
 - [ ] Check recognition output on both sets of crops through the eval harness.
 - [x] Windows and Linux camera sources via nokhwa (see the dependency note above). `app-rs` wiring to consume them is a separate change.
+
+The ONNX files are not in git. `scripts/fetch_models.sh` downloads them from [espetro/comilla-vsr-face](https://huggingface.co/espetro/comilla-vsr-face) and checks their SHA-256.
