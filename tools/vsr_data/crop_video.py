@@ -22,6 +22,7 @@ import subprocess
 import sys
 import unicodedata
 import urllib.request
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -274,12 +275,24 @@ def crop_clip(path: Path, landmarks, min_coverage: float, max_frames: int) -> tu
 
     if not path.is_file():
         raise Skip("video not found")
-    tracker, crops, total = Tracker(), [], 0
+    capture = cv2.VideoCapture(str(path))
+    expected = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))  # 0 or less when the container does not say
+    capture.release()
+    tracker, crops, total, misses = Tracker(), [], 0, 0
     for time, bgr in frames(path):
         total += 1
         anchors = tracker.smooth(time, landmarks(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
         if anchors is not None:
+            # Both early exits only reject what the checks below would reject anyway.
+            if crops and time - crops[-1][0] >= UTTERANCE_GAP:
+                resample([crops[-1], (time, crops[-1][1])])
             crops.append((time, cut(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), anchors)))
+        else:
+            misses += 1
+            # Two spare frames absorb a container that miscounts slightly.
+            if expected > 0 and misses > (1 - min_coverage) * expected + 2:
+                raise Skip(f"one face found in at most {(expected - misses) / expected:.0%} of frames, "
+                           f"need {min_coverage:.0%}")
         if total > max_frames * 10:  # bounds memory for a mistakenly long input
             raise Skip("video is far longer than --max-frames")
     coverage = len(crops) / total if total else 0.0
@@ -413,8 +426,39 @@ class Tokenizer:
         return " ".join(self.ids.get(p, self.ids["<unk>"]) for p in self.spm.EncodeAsPieces(text))
 
 
+_worker_landmarks = None
+
+
+def _start_worker(model: Path) -> None:
+    global _worker_landmarks
+    _worker_landmarks = Landmarks(model)
+
+
+def _crop_job(job: tuple[Path, float, int]):
+    """crop_clip in a worker process. A Skip comes back as a value, in the caller's order."""
+    try:
+        return crop_clip(job[0], _worker_landmarks, *job[1:])
+    except Skip as reason:
+        return reason
+
+
+def crop_all(sources: list[Path], landmarks, min_coverage: float, max_frames: int,
+             workers: int, model: Path | None):
+    """One crop_clip result or Skip per source, in order. Only face tracking runs in parallel."""
+    if workers > 1:
+        with ProcessPoolExecutor(workers, initializer=_start_worker, initargs=(model,)) as pool:
+            yield from pool.map(_crop_job, [(s, min_coverage, max_frames) for s in sources])
+        return
+    for source in sources:
+        try:
+            yield crop_clip(source, landmarks, min_coverage, max_frames)
+        except Skip as reason:
+            yield reason
+
+
 def convert(manifest: Path, out: Path, *, landmarks, tokenizer=None, register: Path = REGISTER,
-            min_coverage: float = 0.9, max_frames: int = 600) -> tuple[int, int]:
+            min_coverage: float = 0.9, max_frames: int = 600,
+            workers: int = 1, model: Path | None = None) -> tuple[int, int]:
     """Returns (total accepted clips, skips in this run).
 
     An existing output is a resumable batch: accepted clips keep their crops
@@ -434,23 +478,23 @@ def convert(manifest: Path, out: Path, *, landmarks, tokenizer=None, register: P
             relative = f"{dataset}_video/{previous['clip_id']}.mp4"
             labels[previous["split"]].append(
                 f"{dataset},{relative},{previous['frames']},{tokenizer(previous['text'])}")
-    for row in rows:
+    todo = [(row, normalise(row["transcript"])) for row in rows
+            if (dataset_name(row["provenance_id"]), row["clip_id"]) not in seen]
+    # absolute video_path values stay absolute
+    results = crop_all([manifest.parent / row["video_path"] for row, text in todo if text],
+                       landmarks, min_coverage, max_frames, workers, model)
+    for row, text in todo:
         key = (dataset_name(row["provenance_id"]), row["clip_id"])
-        if key in seen:
-            continue
         dataset = dataset_name(row["provenance_id"])
         relative = f"{dataset}_video/{row['clip_id']}.mp4"
-        try:
-            text = normalise(row["transcript"])
-            if not text:
-                raise Skip("transcript has no words")
-            source = manifest.parent / row["video_path"]  # absolute paths stay absolute
-            crops, coverage, start = crop_clip(source, landmarks, min_coverage, max_frames)
-        except Skip as reason:
-            skipped.append({"clip_id": row["clip_id"], "video_path": row["video_path"], "reason": str(reason)})
-            print(f"skip {row['clip_id']}: {reason}", file=sys.stderr)
+        source = manifest.parent / row["video_path"]
+        result = next(results) if text else Skip("transcript has no words")
+        if isinstance(result, Skip):
+            skipped.append({"clip_id": row["clip_id"], "video_path": row["video_path"], "reason": str(result)})
+            print(f"skip {row['clip_id']}: {result}", file=sys.stderr)
             atomic_jsonl(out / "skipped.jsonl", skipped)
             continue
+        crops, coverage, start = result
         video = out / dataset / relative
         write_video(video, crops)
         audio = "wav"
@@ -505,13 +549,17 @@ def main() -> int:
     parser.add_argument("--model-cache", type=Path, default=Path.home() / ".cache" / "comilla")
     parser.add_argument("--register", type=Path, default=REGISTER,
                         help="provenance register to gate against (default: the repo's)")
+    parser.add_argument("--workers", type=int, default=1, help="processes tracking faces in parallel")
     args = parser.parse_args()
     if bool(args.spm_model) != bool(args.units):
         parser.error("--spm-model and --units go together")
     tokenizer = Tokenizer(args.spm_model, args.units) if args.units else None
-    done, skipped = convert(args.manifest, args.out, landmarks=Landmarks(model_path(args.model_cache)),
+    model = model_path(args.model_cache)
+    done, skipped = convert(args.manifest, args.out,
+                            landmarks=Landmarks(model) if args.workers <= 1 else None,
                             tokenizer=tokenizer, register=args.register,
-                            min_coverage=args.min_coverage, max_frames=args.max_frames)
+                            min_coverage=args.min_coverage, max_frames=args.max_frames,
+                            workers=args.workers, model=model)
     print(f"{done} clips written to {args.out}, {skipped} skipped")
     return 0 if done else 1
 
