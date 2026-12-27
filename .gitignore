@@ -1,0 +1,25 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+target/
+dist/
+pilot_out/
+.cargo/
+eval/datasets/*/clips/
+eval/datasets/*/models/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# weights and training artifacts: publish on Hugging Face, never commit
+*.ckpt
+*.pth
+*.pt
+*.npy
+*.gray
+*.safetensors
+*.gguf
+*.onnx
