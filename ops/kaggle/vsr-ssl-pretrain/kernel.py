@@ -37,7 +37,7 @@ WORKING = Path("/kaggle/working") if ON_KAGGLE else Path("pilot_out") / "kaggle-
 # to scratch and only the final files are copied over.
 SCRATCH = Path("/kaggle/temp") if ON_KAGGLE else Path("pilot_out") / "kaggle-temp"
 INPUT_ROOT = Path("/kaggle/input")
-COMILLA_REPO = "https://github.com/espetro/comilla.git"
+COMILLA_REPO = "https://github.com/espetro/comilla-vsr.git"
 COMILLA_REF = os.environ.get("COMILLA_REF", "develop")
 EXP_NAME = "vsr-ssl-pretrain"
 LABEL_FILE = "ssl_train.csv"

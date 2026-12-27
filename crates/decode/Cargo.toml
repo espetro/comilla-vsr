@@ -6,7 +6,7 @@ rust-version = "1.92"
 license = "MIT"
 publish = false
 description = "CTC and hybrid decode for Comilla over ONNX Runtime, ported from Engine/Beam.h and Engine/main.cpp."
-repository = "https://github.com/espetro/comilla"
+repository = "https://github.com/espetro/comilla-vsr"
 readme = "README.md"
 
 # Standalone until the GPUI app crate exists and this joins a workspace.

@@ -11,7 +11,7 @@
 - Eval iterations: agents may propose and run mutations within a gate, at most 5 iterations per gate failure; every iteration is scored by the harness and logged. The harness decides; no agent grades its own output.
 - Conservative license resolution: when a provenance question is unclear, downgrade the artifact to `research-only` and route around it instead of asking.
 - Reading `KAGGLE_USERNAME`/`KAGGLE_KEY`/`KAGGLE_API_TOKEN` (and future credentials) from the repo-root `.env`. Never print them, never write them into reports, notebooks, kernels, commits, logs or artifact metadata.
-- Creating GitHub issues, milestones and project-board updates in `espetro/comilla` that implement the roadmap.
+- Creating GitHub issues, milestones and project-board updates in `espetro/comilla-vsr` that implement the roadmap.
 - Updating `docs/decisions.md`, `docs/provenance-register.md` and `docs/roadmap.md` status markers as work lands.
 
 ## Must escalate to the user (stop and report, do not guess)
