@@ -9,14 +9,15 @@ The models are plain ONNX graphs, so you do not need a custom inference engine.
 | Route | State |
 |---|---|
 | `crates/decode` (Rust, ONNX Runtime) | Built and run on an Apple silicon Mac with the Italian checkpoint, greedy and beam |
-| `app-rs` desktop app (Windows, Linux, macOS) | Reads a model folder from `COMILLA_MODEL_DIR`. Not tried with these checkpoints |
-| The Mac app in `Sources/` | English only. It does not load these vocabularies |
+| `app-rs` desktop app in [espetro/comilla](https://github.com/espetro/comilla) | Reads a model folder from `COMILLA_MODEL_DIR`. Not tried with these checkpoints |
+| The Comilla Mac app, same repository | English only. It does not load these vocabularies |
 | ONNX Runtime Web, Android, iOS | Should be possible from the graphs. We have no code for it and have not tried |
 | Other lip-reading tools built on auto_avsr | `model.pth` uses the auto_avsr layout. Compatibility is not tested |
 
 ## Try it
 
 ```sh
+crates/capture/scripts/fetch_models.sh
 (cd crates/capture && cargo build --release --bin capture-fixture)
 (cd crates/decode && cargo build --release)
 hf download espetro/comilla-vsr-it --local-dir it

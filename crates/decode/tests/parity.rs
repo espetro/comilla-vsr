@@ -1,4 +1,5 @@
-//! Parity tests: the Rust decoder against the C++ `Engine/Beam.h` reference.
+//! Parity tests: the Rust decoder against the C++ reference in `tests/cpp/`
+//! (copied from `Engine/` in espetro/comilla).
 //!
 //! `beamref.cpp` (compiled here with clang++, like `Tests/BeamTests.cpp`) reads
 //! a CTC log-probability matrix and prints decodes as token ids. The Rust side
@@ -25,7 +26,7 @@ fn beamref() -> Option<&'static Path> {
         std::fs::create_dir_all(&out_dir).expect("temp dir");
         let bin = out_dir.join("beamref");
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cpp/beamref.cpp");
-        let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Engine");
+        let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cpp");
         let status = match Command::new("clang++")
             .arg("-std=c++20")
             .arg("-O2")

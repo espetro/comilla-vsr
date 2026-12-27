@@ -121,23 +121,6 @@ class Geometry(unittest.TestCase):
         gray = np.random.default_rng(1).integers(0, 256, (240, 320)).astype(np.uint8)
         np.testing.assert_array_equal(cv.cut(gray, self.ANCHORS)[4:92, 4:92], cv.cut(gray, self.ANCHORS, 88))
 
-    @unittest.skipUnless(shutil.which("swiftc"), "needs swiftc (macOS)")
-    def test_crop_matches_mouth_tracker_swift(self):
-        gray = np.random.default_rng(2).integers(0, 256, (240, 320)).astype(np.uint8)
-        with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / "main.swift"
-            tracker = (cv.REPO / "Sources/Comilla/MouthTracker.swift").read_text()
-            source.write_text(tracker + SWIFT_PROBE)
-            binary = Path(folder) / "probe"
-            subprocess.run(["swiftc", "-swift-version", "5", "-o", str(binary), str(source)], check=True)
-            # The second case hangs off the frame edge.
-            for anchors in (self.ANCHORS, self.ANCHORS + [130.0, 60.0]):
-                swift = subprocess.run([str(binary), *map(str, anchors.ravel())], input=gray.tobytes(),
-                                       capture_output=True, check=True).stdout
-                expected = np.frombuffer(swift, np.uint8).reshape(88, 88).astype(int)
-                # 32BGRA goes through float gray weights in Swift, so allow one level of rounding.
-                self.assertLessEqual(np.abs(cv.cut(gray, anchors, 88) - expected).max(), 1)
-
     def test_window_is_trailing_and_translation_follows_the_frame(self):
         tracker = cv.Tracker()
         for i in range(20):

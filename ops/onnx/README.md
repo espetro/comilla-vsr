@@ -5,7 +5,7 @@ PyTorch. A companion graph exports the attention decoder as one beam-search step
 verdict for what runs where lives in `docs/decisions.md`.
 
 The model is the one the Mac app already runs, in its published form: the SafeTensors checkpoint
-that `Resources/English.json` pins, and the network definition from the upstream Auto-AVSR
+that `ops/onnx/English.json` pins, and the network definition from the upstream Auto-AVSR
 repository. Nothing is vendored and nothing is written by hand from the checkpoint; the graph is
 built by PyTorch's exporter and shrunk by onnxruntime's quantiser.
 
@@ -162,10 +162,10 @@ max|Δlogp| ≤ 2e-05 and 100% argmax agreement at B∈{1,4,40}, U∈{1,17,50}.
 ## Licences
 
 The upstream network definition is Apache-2.0 (`mpc001/auto_avsr`, commit
-`182b62837773ab01052d4ac21ef1d2203ea7d267`, the same commit `Resources/English.json` pins for the
+`182b62837773ab01052d4ac21ef1d2203ea7d267`, the same commit `ops/onnx/English.json` pins for the
 token table). It is fetched into the cache, not copied into this repository. The checkpoint is
-fetched from the URL in `Resources/English.json` and verified against the SHA-256 in the same
+fetched from the URL in `ops/onnx/English.json` and verified against the SHA-256 in the same
 file.
 
 The exported weights are a research-only derivative of the LRS2, LRS3, VoxCeleb2 and AVSpeech
-training data. See `Resources/Licenses/AutoAVSR.txt`.
+training data. See `ops/onnx/AutoAVSR-LICENSE.txt`.

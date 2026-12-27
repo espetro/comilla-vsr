@@ -1,12 +1,12 @@
 """Shared pieces of the ONNX pipeline: pinned downloads, the upstream network and the model.
 
-The pipeline works on the *published* checkpoint (the SafeTensors file in Resources/English.json),
+The pipeline works on the *published* checkpoint (the SafeTensors file in ops/onnx/English.json),
 not on the packed file the Mac app loads. The packer fuses every batch norm into its convolution,
 casts to FP16 and moves the axes around, which is fine for MLX but leaves nothing for an exporter
 to recognise.
 
 The network definition comes from the upstream Auto-AVSR repository, pinned to the same commit
-that Resources/English.json pins for the token table. It is Apache-2.0 and is fetched, never
+that ops/onnx/English.json pins for the token table. It is Apache-2.0 and is fetched, never
 vendored.
 """
 import hashlib
@@ -18,13 +18,13 @@ import sys
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = json.loads((ROOT / "Resources/English.json").read_text())
+MANIFEST = json.loads((ROOT / "ops/onnx/English.json").read_text())
 
 # Where the checkpoints, the upstream checkout and the ONNX files live. Override with
 # COMILLA_ONNX_DIR; keep it off the internal disk if it is short.
 OUT = Path(os.environ.get("COMILLA_ONNX_DIR", "~/.cache/comilla-onnx")).expanduser()
 
-# Upstream network definition (Apache-2.0). The commit is the one Resources/English.json uses
+# Upstream network definition (Apache-2.0). The commit is the one ops/onnx/English.json uses
 # for the token table, so the vocabulary and the model come from the same tree.
 UPSTREAM = "https://github.com/mpc001/auto_avsr"
 UPSTREAM_COMMIT = "182b62837773ab01052d4ac21ef1d2203ea7d267"
@@ -46,7 +46,7 @@ def sha256(path):
 
 
 def pinned(key, name):
-    """Return a file from Resources/English.json, downloading it once into the cache."""
+    """Return a file from ops/onnx/English.json, downloading it once into the cache."""
     entry = MANIFEST[key]
     path = OUT / "downloads" / name
     if not path.is_file():

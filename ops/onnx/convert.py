@@ -71,7 +71,7 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ckpt", type=Path, default=None,
                         help="Lightning checkpoint from a training run; default is the published "
-                             "SafeTensors file from Resources/English.json")
+                             "SafeTensors file from ops/onnx/English.json")
     parser.add_argument("--units", type=Path, default=None,
                         help="SentencePiece units file the training run used; required with "
                              "--ckpt, ignored for the published model")
