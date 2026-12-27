@@ -20,6 +20,8 @@ GRID uses a 51-word grammar, so these numbers are not comparable with the tables
 
 The loss was still falling when the learning rate reached zero, so more epochs would probably lower both figures.
 
+`full-current-chars`, the 239M model on the current recipe, was stopped on 2026-12-27 after 14 of 16 epochs and has no `eval/run.py` score. Its in-training check on 32 clips was still at 100% word error on training speakers and 98% on unseen speakers. The other three runs were not started.
+
 Self-supervised pretraining, stage 1 (2026-12-25): the run passed its health gate, but a paired fine-tune showed a 0.33% loss reduction, under the 1% floor set in advance. The verdict was inconclusive and stage 2 was not started.
 
 The differences between 97% and 100% say nothing about which model is better. All of these are failures.

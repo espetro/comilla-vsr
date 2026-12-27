@@ -12,7 +12,7 @@
 
 Visual speech recognition reads words from video of a mouth, with no audio. We are building models for Spanish, French and Italian that anyone may use, commercially too, with the whole pipeline in the open.
 
-**The models here do not read lips yet.** They are first checkpoints trained on a few hours of video at most, published so that there is a measured starting point under a clean licence.
+**The models here do not read lips yet.** They are first checkpoints trained on a few hours of video at most, published so that there is a measured starting point under a clean licence. Work on the models is paused as of December 2026.
 
 ## Models
 
