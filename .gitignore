@@ -30,3 +30,22 @@ eval/datasets/ablate-mp-shifty-up/models/
 .cargo/
 eval/datasets/vsr-youtube-test/clips/
 eval/datasets/vsr-youtube-test/models/
+
+# secrets and local agent state
+.env
+.env.*
+!.env.example
+.wrangler/
+.agents/plans/
+
+# training artifacts and weights: publish on Hugging Face, never commit
+*.ckpt
+*.pth
+*.pt
+*.npy
+*.gray
+*.safetensors
+*.gguf
+*.onnx
+# the small face models the capture crate ships with
+!crates/capture/models/*.onnx
