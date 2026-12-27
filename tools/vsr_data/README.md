@@ -59,7 +59,7 @@ Transcripts are uppercased and lose punctuation except apostrophes. Accented let
 
 The M3.4a pilot (`python -m training.pilot`, `ops/training-pilot.md`) reads this output after `to_auto_avsr.py convert` renames the folders to the upstream names. Its reader also opens its own synthetic smoke crops, not MP4 pixels; the crop contract now says 96x96 stored and 88x88 at read time, the same as upstream.
 
-A clip is skipped when fewer than 90% of its frames show exactly one face (`--min-coverage`), when the face is lost for 0.32 s or more, or when it runs past 600 frames (`--max-frames`). The converter does not split clips, because it cannot split a transcript.
+A clip is skipped when fewer than 90% of its frames show exactly one face (`--min-coverage`), when the face is lost for 0.32 s or more, or when it runs past 600 frames (`--max-frames`). The converter does not split clips, because it cannot split a transcript. It stops reading a clip as soon as either rule can no longer be met, and `--workers N` tracks faces in N processes with the same output as one.
 
 ## auto_avsr training tree (M3.4)
 
@@ -241,7 +241,7 @@ uv run tools/vsr_data/consolidate.py "$DATA" /Volumes/external/agents/tmp/comill
 
 ```bash
 # candidates.jsonl: one archive.org row per line (identifier, licenseurl, title)
-# licenseurl must be CC0 / public-domain / CC BY; NC/SA/ND rows are skipped
+# licenseurl must be CC0 / public-domain / CC BY / ODC PDDL or BY / CDLA; NC/SA/ND/ODbL rows are skipped
 uv run tools/vsr_data/archive_fetch.py candidates.jsonl WORK_DIR --max-items 8
 uv run tools/vsr_data/crop_video.py WORK_DIR/manifest.jsonl OUT_DIR
 ```

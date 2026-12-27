@@ -262,6 +262,61 @@ class Converter(unittest.TestCase):
         self.assertEqual(statuses[export_history.PROVENANCE_ID], "candidate")
 
 
+class CropSpeed(unittest.TestCase):
+    """The early exits and the worker pool must not change what is accepted."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = Path(tempfile.mkdtemp())
+        cls.register = cls.folder / "register.md"
+        cls.register.write_text(REGISTER)
+        face = [drawn_face(i % 5, 4 + i % 7) for i in range(50)]
+        blank = np.zeros_like(face[0])
+        encode(cls.folder / "face.mp4", face, 25)
+        encode(cls.folder / "blank.mp4", [blank] * 50, 25)
+        encode(cls.folder / "gap.mp4", face[:22] + [blank] * 12 + face[34:] + face, 25)
+        cls.model = cv.model_path(Path.home() / ".cache" / "comilla")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.folder)
+
+    def counted(self, name, min_coverage):
+        landmarks, calls = cv.Landmarks(self.model), []
+
+        def count(rgb):
+            calls.append(1)
+            return landmarks(rgb)
+        with self.assertRaises(cv.Skip) as caught:
+            cv.crop_clip(self.folder / name, count, min_coverage, 600)
+        return str(caught.exception), len(calls)
+
+    def test_hopeless_clip_stops_early(self):
+        reason, read = self.counted("blank.mp4", 0.9)
+        self.assertIn("one face found", reason)
+        self.assertLess(read, 10)
+
+    def test_gap_stops_at_the_first_face_after_it(self):
+        reason, read = self.counted("gap.mp4", 0.5)
+        self.assertIn("frame gap", reason)
+        self.assertLess(read, 40)
+
+    def test_workers_write_what_one_process_writes(self):
+        base = {"transcript": "Put red.", "language": "en", "speaker_id": "s1",
+                "license": "self-generated", "provenance_id": "Fixture", "split": "train"}
+        manifest = self.folder / "m.jsonl"
+        manifest.write_text("".join(json.dumps({**base, "clip_id": c, "video_path": f"{v}.mp4"}) + "\n"
+                                    for c, v in (("a", "face"), ("b", "blank"), ("c", "face"))))
+        serial, parallel = self.folder / "serial", self.folder / "parallel"
+        self.assertEqual(cv.convert(manifest, serial, landmarks=cv.Landmarks(self.model),
+                                    register=self.register), (2, 1))
+        self.assertEqual(cv.convert(manifest, parallel, landmarks=None, register=self.register,
+                                    workers=2, model=self.model), (2, 1))
+        self.assertEqual((serial / "manifest.jsonl").read_text(), (parallel / "manifest.jsonl").read_text())
+        np.testing.assert_array_equal(read_gray(serial / "fixture/fixture_video/c.mp4"),
+                                      read_gray(parallel / "fixture/fixture_video/c.mp4"))
+
+
 class SslPrepare(unittest.TestCase):
     """ops/vsr_train/ssl_prepare.py pairing for already-cropped mouth videos."""
 
@@ -498,10 +553,17 @@ second cue continues the sentence
         self.assertTrue(af.permissive_license("http://creativecommons.org/publicdomain/mark/1.0/"))
         self.assertTrue(af.permissive_license("https://creativecommons.org/licenses/by/4.0/"))
         self.assertTrue(af.permissive_license("https://creativecommons.org/licenses/by/3.0/"))
+        for good in ("https://creativecommons.org/licenses/by/2.5/es/",
+                     "https://opendatacommons.org/licenses/pddl/1-0/",
+                     "https://opendatacommons.org/licenses/by/1-0/",
+                     "https://cdla.dev/permissive-2-0/",
+                     "https://cdla.io/sharing-1-0/"):
+            self.assertTrue(af.permissive_license(good), good)
         for bad in ("https://creativecommons.org/licenses/by-nc/4.0/",
                     "https://creativecommons.org/licenses/by-sa/4.0/",
                     "https://creativecommons.org/licenses/by-nc-nd/4.0/",
-                    "https://creativecommons.org/licenses/by-nd/4.0/", "", None):
+                    "https://creativecommons.org/licenses/by-nd/4.0/",
+                    "https://opendatacommons.org/licenses/odbl/1-0/", "", None):
             self.assertFalse(af.permissive_license(bad))
 
     def test_parse_vtt_reads_srt(self):
@@ -545,6 +607,10 @@ second cue continues the sentence
                  {"name": "x.en.srt", "size": "300"}]
         self.assertEqual(af.pick_subtitle(files)["name"], "x.en.srt")
         self.assertEqual(af.caption_kind(af.pick_subtitle(files)["name"]), "subs")
+
+    def test_download_url_encodes_file_names(self):
+        url = af.download_url("item-1", "Así habló #2?.es.srt")
+        self.assertEqual(url, f"{af.IA_DOWNLOAD}/item-1/As%C3%AD%20habl%C3%B3%20%232%3F.es.srt")
 
     def test_load_report_statuses(self):
         with tempfile.TemporaryDirectory() as tmp:

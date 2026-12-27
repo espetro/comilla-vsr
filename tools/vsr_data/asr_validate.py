@@ -136,7 +136,7 @@ def refetch(row: dict, dest: Path, args, rng: random.Random) -> Path | None:
         import archive_fetch as af  # noqa: PLC0415
         dest.mkdir(parents=True, exist_ok=True)
         out = dest / f"{row['clip_id']}.mp4"
-        url = f"{af.IA_DOWNLOAD}/{vid}/{row['source_file']}"
+        url = af.download_url(vid, str(row["source_file"]))
         if af.cut_section(url, section[0], section[1], out):
             return out
         out.unlink(missing_ok=True)

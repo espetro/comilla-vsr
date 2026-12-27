@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -50,10 +51,13 @@ SUB_EXT = (".srt", ".vtt")
 # *.auto.srt is the yt-dlp-style name for machine captions; *.en.srt on gov.* items
 # is the committee's unofficial (human) transcript and stays "subs".
 ASR_MARK = re.compile(r"\.asr\.|_asr|\.auto\.|auto-?caption", re.IGNORECASE)
-# permissive_license: CC0, public-domain marks, CC BY any version. Everything else,
-# including CC BY-SA and every NC/ND variant, fails.
+# permissive_license: CC0, public-domain marks, CC BY any version, ODC PDDL and BY,
+# CDLA Permissive and Sharing (both leave trained results unrestricted). Everything
+# else, including CC BY-SA, ODbL and every NC/ND variant, fails.
 PERMISSIVE_LICENSE = re.compile(
-    r"publicdomain/(?:zero|mark)|licenses/publicdomain/|licenses/by/\d", re.IGNORECASE)
+    r"publicdomain/(?:zero|mark)|licenses/publicdomain/|licenses/by/\d"
+    r"|opendatacommons\.org/licenses/pddl/|cdla\.(?:dev|io)/(?:permissive|sharing)",
+    re.IGNORECASE)
 
 
 def http_json(url: str) -> dict:
@@ -210,6 +214,11 @@ def slug(text: str) -> str:
     return (folded or "unknown")[:60]
 
 
+def download_url(ident: str, name: str) -> str:
+    # File names are uploader text: spaces, accents, "#" and "?" must be encoded.
+    return f"{IA_DOWNLOAD}/{ident}/{urllib.parse.quote(name)}"
+
+
 def fetch_item(row: dict, work: Path, args) -> dict:
     report: dict[str, Any] = {"identifier": row.get("identifier"), "title": row.get("title"),
               "clips": 0, "status": "pending"}
@@ -242,7 +251,7 @@ def fetch_item(row: dict, work: Path, args) -> dict:
     report["caption_file"] = sub["name"]
     report["caption_kind"] = caption_kind(str(sub["name"]))
     try:
-        raw = fetch_text(f"{IA_DOWNLOAD}/{ident}/{sub['name']}")
+        raw = fetch_text(download_url(ident, str(sub["name"])))
         cues = parse_vtt(raw)
     except Exception as exc:  # noqa: BLE001
         report.update(status="failed", reason=f"caption fetch/parse: {exc}"[:200])
@@ -262,7 +271,7 @@ def fetch_item(row: dict, work: Path, args) -> dict:
     provenance = str(row.get("provenance_id") or
                      (PROVENANCE_GOV if ident.startswith("gov.") or collections & GOV_COLLECTIONS
                       else PROVENANCE_DEFAULT))
-    video_url = f"{IA_DOWNLOAD}/{ident}/{video['name']}"
+    video_url = download_url(ident, str(video["name"]))
     video_dir = work / "videos"
     video_dir.mkdir(parents=True, exist_ok=True)
     source_bytes = int(video.get("size") or 0)
