@@ -1,6 +1,6 @@
 # Training notes
 
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 ## What has failed
 
@@ -47,3 +47,28 @@ Give the dataset tree and manifest tools absolute output paths.
 ## Throughput
 
 On an Apple silicon Mac, one epoch costs about 2.9 s per clip for the Spanish set and 3.9 s for the French set. Size the job's time cap from the clip count before queuing it.
+
+## MPS compute findings borrowed from tiny-tts (2026-12-28)
+
+tiny-tts measured MPS speed and memory on this same M4 Air 24GB against its own model (`tiny-tts/docs/research/2026-12-28-device-speed-and-memory-plan.md` and `2026-12-28-quantization-mps-audit.md`). The findings are model-specific, so each one has to be re-checked against ours. What transfers, what does not, and what is still open for us:
+
+**Does not transfer, because our architecture is different.** tiny-tts is convolution-dominated (Kitten Pico: a convolutional acoustic model). Its headline "bf16 on MPS is 0.84x, slower" result is a property of that architecture: MPS has no native bf16 convolution kernel at useful widths, so a blanket autocast is a net loss there. Our encoder is a Conformer, which is matmul and attention dominated, not convolution dominated. Our own `ops/mps/dtype_bench.py` already measures the difference. On the encoder's matmul and attention shapes, half precision is generally faster than fp32: `linear_attn_768_768` 1.09 ms bf16 and 1.14 ms fp16 against 1.35 ms fp32, `linear_ffn_768_3072` 3.58 ms bf16 and 3.61 ms fp16 against 4.00 ms fp32, and `sdpa_encoder_b4_h12_s400_d64` 1.15 ms fp16 against 1.63 ms fp32. It is not uniform: `linear_proj_encoder_512_768` measured 1.08 ms fp32 against 1.14 ms bf16 and 1.17 ms fp16, so half precision loses on that one small projection. So our "keep bf16-mixed" rule is not contradicted by tiny-tts, but it is also not a blanket win, and the honest statement is that our bf16 choice rests on per-shape measurements rather than on a general MPS rule. The measurement rule is the same, the conclusion is not.
+
+**Does transfer, because it is about the measurement, not the model.**
+
+- Never compare a fresh run against a warm one. MPS compiles a graph per input shape and the first steps carry that cost.
+- Alternate the order and repeat. This machine has no fan, so thermal state drifts over a run.
+- Do not trust a cumulative average over a short run. `s_per_step` style cumulative means include warmup and never leave it. Steady-state numbers need per-step deltas.
+
+**Needs measuring for us, because the mechanism is general.**
+
+- `AdamW(fused=True)` is worth ~2% end to end on tiny-tts (47.0 ms to 16.1 ms on the optimizer, 1.03x on the whole step) and is essentially free to try. We build `torch.optim.AdamW` directly in two places: `ops/vsr_train/lowlabel.py:359` and `ops/vsr_train/ssl_raven.py:266`. The production trainers (`ops/mps/train_local.py`, `ops/kaggle/vsr-train/kernel.py`) go through `ops/vsr_train/driver.py`, which renders a patched clone of the pinned auto_avsr `train.py` at pin `182b62837773ab01052d4ac21ef1d2203ea7d267`, so the fused flag there is a clone patch, not a one-line change in our code. Our parameter count is larger than tiny-tts's 7.2M, so the optimizer share of a step may be larger for us, which makes this worth measuring rather than assuming 2%.
+- `torch.nn.utils.clip_grad_norm_(..., foreach=True)` raises on MPS tensors, so it is not available to us either. On CUDA it is, and it should be measured there.
+- Activation checkpointing has to be applied per submodule. Wrapping a whole region is a peak-memory no-op, because backward rebuilds the full activation tape inside the region. tiny-tts measured 0% peak reduction for whole-decoder wrapping against 67% for per-submodule wrapping, with bit-identical gradients when the RNG draw sits outside the checkpointed region. Our encoder is a Conformer with per-block submodules, so the same granularity applies.
+- `save_on_cpu(device_type="cpu")` needs the explicit `device_type`, because the parameter's default is `"cuda"`. On unified memory it is a scheduling win, not a capacity win, and it costs about 10x wall clock, so it is an OOM fallback, not an optimisation.
+
+**Already settled for us, no work needed.** Our `ops/mps/dtype_bench.py` measured that MPS has no int8 compute path: the same missing-kernel problem tiny-tts found (`aten::_int_mm` is not implemented for MPS, and there is no qint8 tensor on MPS at all). Our ONNX export path is ONNX Runtime *dynamic* int8, which is a different thing from int8 training and is unaffected. Our `ops/vsr_train/qat.py` is weight-only fake quant, matching what ORT does at inference, and tiny-tts's audit agrees that weight-only is the right scope.
+
+**Quantization ROI, stated generally so we do not re-litigate it.** int8 weight training saves about 7 MB on a model of our size while the activation footprint is hundreds of MB, so it is not a memory fix. The levers that move the footprint are activation checkpointing, clip length and micro-batch. That reasoning holds for us too and says the memory work should go to checkpointing, not to int8 or int4.
+
+**Open for us.** The int4-versus-int8 shipping-artifact question in tiny-tts (`2026-12-28-pico-int4-ptq-gate.md`) was answered by a paired PTQ measurement on shipped ONNX graphs, with the two sides differing only in quantization and nothing grading its own output. We have no such paired gate for the comilla encoder. Our `ops/onnx/quantize.py` already does dynamic int8; an int4 shipping variant has never been measured. If we want an int4 path, that gate is the way to decide it, and it belongs in `eval/run.py`, not in a script.

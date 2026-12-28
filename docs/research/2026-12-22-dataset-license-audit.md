@@ -90,7 +90,7 @@ Searches for "lip reading", "visual speech" and "VSR" surfaced nothing that chan
 
 ## Not verified
 
-VoxForge (site returned HTTP 522; audio-only and historically GPL as far as I recall, which would reject it), TCD-TIMIT (host did not resolve), OuluVS2 (timed out), MuSE (license not retrieved), MultiVSR (README has no license text), CN-CVS and VoxBlink2 (not checked), CMDP (I could not identify which corpus this refers to). Treat all as not usable until someone retrieves the terms. "Broadcast" corpora beyond LRS2/LRW were not found as a separate permissive source.
+VoxForge (site returned HTTP 522; audio-only and historically GPL as far as I recall, which would reject it), TCD-TIMIT (**corrected 2026-12-28**: the host that resolves is `sigmedia.tv`, not `sigmedia.tcd.ie`; the licence string is exactly "License: Non-commercial only" and the vendor states the TCD-TIMIT data is "made free for research use" while the RoomReader corpus requires a signed non-commercial agreement. NC, so rejected by policy, but it was auditable), OuluVS2 (timed out; terms are a signed licence agreement by email, so restrictive), MuSE (license not retrieved), MultiVSR (README has no license text), CN-CVS and VoxBlink2 (not checked), CMDP (I could not identify which corpus this refers to). Treat all as not usable until someone retrieves the terms. "Broadcast" corpora beyond LRS2/LRW were not found as a separate permissive source.
 
 ## Recommended accepted set for Track B
 
