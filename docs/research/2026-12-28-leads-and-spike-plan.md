@@ -337,6 +337,35 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Register:** the House floor, DVIDS, Congreso, Alþingi, Câmara and Senado rows get their status set from this spike, not from the estimate.
 - **Trap to avoid:** use `live.house.gov` and GovInfo CREC. C-SPAN's general policy is not public domain, forbids downloading, and returns 403 on segments.
 
+### S10 results (measured 2026-12-28)
+
+The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
+`house_spike.py` and `ops/s10_house_spike.sh`, with 27 unit tests in
+`Tests/test_house_floor.py`. Four session-days were measured end to end.
+
+| Day | Window | Caption offset (s) | Drift (s) | CREC resid med (s) | CREC resid p90 (s) | One-face fraction | Median face px | Session h | Speakers |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-11-12 | w03600 | 462.0 | 1.87 | 2.22 | 6.63 | 0.618 | 75.5 | 5.10 | 45 |
+| 2026-11-19 | w03600 | 325.4 | 0.69 | 2.01 | 6.72 | 0.650 | 54.9 | 4.47 | 37 |
+| 2026-12-02 | w03600 | 263.9 | 0.63 | 2.33 | 18.36 | 0.686 | 52.2 | 7.36 | 62 |
+| 2026-12-03 | w05195 | 532.9 | 3.09 | 2.50 | 8.64 | 0.409 | 52.6 | 3.53 | 27 |
+
+**Findings that change the earlier assessment:**
+
+1. **The "House floor has a 4.7% frontal yield and is unusable" conclusion was a measurement bug, not a property of the source.** MediaPipe's FaceLandmarker returns zero faces on a 640x360 House floor frame at any upscale factor, but finds the speaker immediately when the frame is tiled. The spike now tiles the frame and dedups hits. One-face yield measured this way is 41–69%, not 4.7%.
+
+2. **The crop pipeline has no frontal-pose filter.** `crop_video.py` accepts a clip when one face is found in ≥90% of its frames and the mouth is in frame. The spike's original "frontal" criterion (`centre_offset < 0.22`) was invented and contradicted the shipping pipeline. The accepted yield is therefore the one-face fraction; the frontal figure is reported but is not the gate.
+
+3. **The camera is tight on the rostrum.** Frame inspection shows the speaker fills the frame, not a wide chamber shot. The earlier "wide shot, Members reading from papers" description was of a different window. There is no alternative camera angle: `east` and `central` are CDN regions serving identical HLS variants.
+
+4. **Caption offsets are real and day-specific.** The measured caption-to-video offset is 264–533 s depending on the day, and it does NOT match the VTT `NOTE CAPTIONS TIME OFFSET`. The spike measures it from ASR word matches and never trusts the NOTE. The 2026-12-01 figure of 18,262 s that appeared in an earlier summary was a stale artifact of a mixed directory layout; the canonical value is 262.5 s.
+
+5. **CREC mapping is monotone after filtering.** A longest-increasing-subsequence filter drops anchors that land on repeated phrases. After filtering, the residual median is ~2 s and p90 is 6.6–18.4 s. The reading rate is ~2.5 words/s.
+
+6. **A window can be entirely silent procedure.** 2026-12-03's original window at 3600 s was a vote overlay with no speech and silent audio. The driver now picks the densest captioned 5-minute stretch instead of one-third into the session, and windows with no captioned speech are reported as unusable rather than as zero measurements.
+
+**What the spike does NOT yet settle:** whether CREC text pairs to the correct video span at clip granularity. The residual median of ~2 s is larger than a comfortable clip window, so the alignment gate (adversarial point G) is not yet passed. The next step is to cut candidate clips and check a hand-aligned sample.
+
 ## Part 6 — What we are explicitly not doing
 
 - **Not fine-tuning or distilling from any published VSR checkpoint.** Every one we verified is research-only, including the Apache-tagged ones. The auto_avsr checkpoint stays a yardstick, never a teacher or an init.
