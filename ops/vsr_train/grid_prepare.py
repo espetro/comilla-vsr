@@ -12,7 +12,8 @@ the same geometry as the app. Downloads are untrusted: each goes to a new empty 
 members with a GRID file name are read, under names this script chooses.
 
 Writes DIR/s<N>/{video.npy, audio.npy, index.jsonl} and DIR/eval/{seen,unseen}/{clips,references.jsonl}.
-A speaker that already has index.jsonl is skipped.
+Each index row carries stream-integrity measurements and the modality views it can produce.
+A speaker that already has index.jsonl is skipped. Run grid_modality.py after all speakers finish.
 """
 
 from __future__ import annotations
@@ -36,7 +37,9 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools/vsr_data"))
+sys.path.insert(0, str(REPO / "ops/vsr_train"))
 import crop_video  # noqa: E402
+import grid_modality  # noqa: E402
 
 RECORD = "https://zenodo.org/api/records/3625687"
 TRAIN_SPEAKERS = (3, 4, 6, 7, 8, 10, 11, 29)
@@ -116,7 +119,7 @@ def _start_worker(model: str) -> None:
     _landmarks = crop_video.Landmarks(Path(model))
 
 
-def process(path: str) -> tuple[str, np.ndarray, np.ndarray, int] | None:
+def process(path: str) -> tuple[str, np.ndarray, np.ndarray, int, int] | None:
     try:
         crops, _coverage, start = crop_video.crop_clip(Path(path), _landmarks, 0.95, 80)
     except crop_video.Skip:
@@ -131,7 +134,7 @@ def process(path: str) -> tuple[str, np.ndarray, np.ndarray, int] | None:
     wave = np.zeros(SAMPLES, np.int16)
     samples = np.frombuffer(audio, np.int16)[:SAMPLES]
     wave[: len(samples)] = samples
-    return Path(path).stem, video, wave, frames
+    return Path(path).stem, video, wave, frames, len(samples)
 
 
 def prepare_speaker(speaker: int, zip_path: Path, words: dict, out: Path, model: Path, workers: int) -> None:
@@ -161,17 +164,19 @@ def prepare_speaker(speaker: int, zip_path: Path, words: dict, out: Path, model:
 
     target = out / f"s{speaker}"
     target.mkdir(parents=True, exist_ok=True)
-    np.save(target / "video.npy", np.stack([video for _, video, _, _ in done]))
-    np.save(target / "audio.npy", np.stack([wave for _, _, wave, _ in done]))
+    np.save(target / "video.npy", np.stack([video for _, video, _, _, _ in done]))
+    np.save(target / "audio.npy", np.stack([wave for _, _, wave, _, _ in done]))
     rows = []
-    for row, (clip, _video, _wave, frames) in enumerate(done):
+    for row, (clip, video, wave, frames, sample_count) in enumerate(done):
         split = "unseen" if not train else "seen" if row < SEEN_PER_SPEAKER else "train"
-        rows.append({"id": f"s{speaker}_{clip}", "speaker": speaker, "split": split, "row": row,
-                     "frames": frames, "words": words[folder, clip]})
+        entry = {"id": f"s{speaker}_{clip}", "speaker": speaker, "split": split, "row": row,
+                 "frames": frames, "audio_samples": sample_count, "words": words[folder, clip]}
+        entry["modality"] = grid_modality.measure_clip(video, wave, frames, entry["words"], sample_count)
+        rows.append(entry)
     for split in ("seen", "unseen"):
         directory = out / "eval" / split / "clips"
         directory.mkdir(parents=True, exist_ok=True)
-        for entry, (_, video, _, frames) in zip(rows, done):
+        for entry, (_, video, _, frames, _samples) in zip(rows, done):
             if entry["split"] == split:
                 (directory / f"{entry['id']}.gray").write_bytes(video[:frames, 4:92, 4:92].tobytes())
     crop_video.atomic_jsonl(target / "index.jsonl", rows)  # written last: marks the speaker done
