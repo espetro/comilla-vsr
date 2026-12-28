@@ -5,6 +5,7 @@
 <p align="center">
   <a href="docs/multilingual.md">Models and scores</a> ·
   <a href="docs/training-pipeline.md">Data and training</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/platforms.md">Run them anywhere</a> ·
   <a href="docs/provenance-register.md">Where the data comes from</a> ·
   <a href="https://comilla.app/#demo">Demo</a>
@@ -35,6 +36,11 @@ Published research models reach roughly 30 to 60% on these languages, and we fou
 | `ops/onnx` | exports checkpoints to ONNX and quantises them |
 | `crates/capture`, `crates/decode` | Rust: mouth crop and decoding on ONNX Runtime |
 | `eval` | the scorer behind every number in this repository |
+| `ARCHITECTURE.md` | the map of the whole system, with diagrams |
+| `docs/WORK.md` | what to do next, mapped to the GitHub issues |
+| `docs/research/` | dated studies, including [the leads and spike plan](docs/research/2026-12-28-leads-and-spike-plan.md) and the [open-weights licensing landscape](docs/research/2026-12-28-open-weights-licensing-landscape.md) |
+
+The licence review behind that plan is the current state of the art: every permissively tagged lip-reading model we checked turns out to carry a non-commercial weight chain, so the permissive route is training from scratch on accepted data. [The register](docs/provenance-register.md) records what that chain is allowed to contain.
 
 ## Try it
 

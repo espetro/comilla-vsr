@@ -1,0 +1,362 @@
+# Research leads and spike plan
+
+2026-12-28. Desk research and verification. Nothing was trained and no scores were written for this document; every licence claim names the page it was read from. Spikes below are proposals. Each one is scored through `eval/run.py` and gated before it changes a shipped artifact.
+
+Read with [ARCHITECTURE.md](../../ARCHITECTURE.md), [the register](../provenance-register.md), [english-base](../memory/english-base.md) and [the scaling plan](2026-12-24-vsr-scaling-plan.md).
+
+## Executive summary
+
+Three questions were asked: can we ship permissively licensed weights, can we get better quality beyond English, and can we build permissively licensed data that allows commercial use.
+
+The answers, after verifying the model and dataset landscape directly:
+
+1. **Permissive weights: one init lead found, and it needs a spike.** Every published lip-reading *recognizer* we could verify carries a non-commercial chain, including several that wear an Apache-2.0 tag. But `enactic/japanese-avhubert-*` is Apache-2.0, pretrained from scratch on ~2,250h of Japanese AV data, and is the only permissive self-supervised visual encoder we found. It is a candidate init, not a plan, because it is Japanese and audio-visual. Spike S9 tests it.
+2. **Better quality beyond English: not by reusing anyone else's checkpoint.** The best Spanish, French and Italian models (MultiVSR, ViSpeR, Yeo et al.) are all non-commercial. The gap is hours, not architecture.
+3. **Permissive data for commercial use: the bottleneck, and a new lead that changes the arithmetic.** No permissively licensed open-vocabulary lip-reading corpus exists for any language we target. Everything published is either non-commercial, uploader-asserted, or metadata-only over a YouTube download. But the second research pass found a class of source we had not considered: **parliamentary and government video that is public domain by statute, not by uploader claim**, where the video and a verbatim human transcript both exist. The US House floor alone estimates at 5,000 to 10,000 hours. That is the first lead that puts enough hours behind a permissive chain.
+
+## Part 1 — Verified model licences
+
+Code, weights and training data are three different things. A permissive code licence does not make the weights commercially usable. The table below separates them.
+
+### The primary target: `alisharjeell/SilentWhisper3`
+
+Read from the [model card](https://huggingface.co/alisharjeell/SilentWhisper3), the [files list](https://huggingface.co/alisharjeell/SilentWhisper3/tree/main), and the HF API (no `license` tag in `cardData`; `cardData` carries only `language`, `tags`, `pipeline_tag`).
+
+| Component | File(s) | Code licence | Weight / data terms | Commercial? |
+|---|---|---|---|---|
+| Visual backbone | `sw3_encoder_ctc.int8.onnx`, `sw3_decoder_attn.int8.onnx` | auto_avsr code Apache-2.0 | Card credits "Auto-AVSR (Ma et al., **research / non-commercial weights**)". Fine-tuned on StormHacks, Confusable-100, Heard and LRS3 | **No** |
+| Faint-whisper acoustic | `sw3_small_en_*`, `sw3_base_en_*` | openai/whisper code MIT | `whisper-small.en` / `whisper-base.en` are Apache-2.0 on the Hub. Fine-tuned on Hebrish/Whispered-Sentences, ylacombe/expresso, faint-degraded Librispeech | Whisper weights yes, data mixed |
+| Language rescorer | `smollm2_360m_int8.onnx` | — | SmolLM2-360M, Apache-2.0 | Yes |
+| Visual vocabulary | `tokens.json` | — | auto_avsr unigram 5000 | Follows the backbone |
+| Face landmarks | — | — | MediaPipe Face Mesh, Apache-2.0 | Yes |
+
+**Verdict: the bundle is NOT permissively licensed.** The decisive link is the visual backbone, which the card itself calls "research / non-commercial weights". The rest of the bundle (SmolLM2, MediaPipe, the Whisper acoustic graphs) is permissive, but the encoder is the part that reads lips, and it is not.
+
+Also checked: `alisharjeell/SilentWhisper1` (no licence tag), `SilentWhisper2` (tagged `license:mit`, but the same auto_avsr lineage), and `SilentWhisper3.5`, which is explicit: "**For research and non-commercial use.** Upstream terms apply."
+
+**The valuable part of SilentWhisper is not its weights, it is its recipe and its named data sources.** The 3.5 card lists exactly which silent-speech corpora it trained on, which the earlier cards did not. That is a lead, not a licence.
+
+### Other models, verified
+
+| Model | Tag | Actual chain | Verdict |
+|---|---|---|---|
+| `harvadeeplabs/Visema-1` | Apache-2.0 | 250.4M, 767 tensors, unigram5000 vocab, 88x88 input. NOTICE says "training corpus launching with Visema-1.5", WER "not yet published". Card itself says "Public Beta … not for production or commercial deployment" | **Treat as unverified.** The Apache tag covers code. The released weights' training data is undisclosed. Do not plan around it |
+| `reyazul/BanglaLRS-Base` | Apache-2.0 | Card: "Encoder **initialized from the English LRS3 VSR model** (`vsr_trlrs3_base.pth`)". Bengali, 100h, 57.0% WER | **No.** The Apache tag is contradicted by the LRS3 encoder init on the same card |
+| `MahmoodAnaam/MSP-VSR` | Apache-2.0 | AV-HuBERT encoder + CTC. Base `avhubert_encoder_large_noise_pt_noise_ft_433h`, datasets `nguyenvulebinh/AVYT` and `AVCocktail` | **No.** AV-HuBERT is research-only; AVYT is CC BY-NC-SA 4.0 |
+| `maxnowack/outloud-lipreading` | non-commercial | Card: "Non-commercial use only." auto_avsr encoder, German decoder trained on Wikimedia Commons CC BY and CC BY-SA | **No**, and it is the honest one. German decoder 77% WER |
+| MultiVSR (Sindhu-Hegde) | code unstated | VTP feature extractor + transformer. mTEDx: ES 42.3%, FR 52.4%, IT 44.6% | **No**, see Part 2 |
+| `tiiuae/visper` / ViSpeR | CC BY-NC 2.0 | 5,500h. FR 29.8%, ES 39.4%, AR 47.8%, ZH 51.3% | **No** |
+| Yeo et al. (vsr-low) | CC BY-NC 4.0 | Whisper auto-labels over VoxCeleb2 + AVSpeech. ES 45.7%, FR 58.3%, IT 51.8%, PT 47.9% | **No** |
+| FLARE Large (arXiv 2610.19559) | code MIT, weights CC BY-NC 4.0 | Face + lip dual stream | **No** |
+| `krane5555/ghostwriter-flare`, `ferdinandl007/VibeKit-FLARE-Fast` | CC BY-NC 4.0 | FLARE derivatives | **No** |
+| `meetween/SpeechLMM-v2.0-*` | CC BY-NC-SA 4.0 | Qwen-Omni based | **No** |
+| `jh-y/dllm-vsr` | MIT (code) | AV-HuBERT and USR2 backbones, LRS3 | **No** |
+| `aaahmet/silent-lip-reader-model` | MIT (rehost) | Card: "weights were trained on LRS3-derived data; treat as research use" | **No** |
+| `eschmechel/auto-avsr-lrs3-vsr-int8-onnx` | other | Card: "quantized copy inherits those terms: do not use it commercially" | **No** |
+| `nguyenvulebinh/auto_avsr_visual_trlrwlrs2lrs3vox2avsp_base` | unstated | The app's current English model. LRS3+LRS2+VoxCeleb2+AVSpeech | **No** — the one we ship today, research-only |
+
+**The pattern, stated plainly: of every Apache-2.0 or MIT tagged lip-reading *recognizer* we checked, none has a clean weight chain.** Three of them (BanglaLRS, MSP-VSR, silent-lip-reader) contradict their own tag in their own card. This is the landscape's normal state, which is why the register requires reading the data provenance rather than the tag.
+
+### The one permissive init lead: `enactic/japanese-avhubert-*`
+
+This is the exception to the pattern above, and it deserves care because it is the first thing found that could replace "train from random weights".
+
+| Check | Finding | Read from |
+|---|---|---|
+| Licence tag | `apache-2.0` on `cardData.license` and `license:apache-2.0` | HF API, 2026-12-28 |
+| Code licence | ReazonSpeech repo is **Apache-2.0** | [github.com/reazon-research/ReazonSpeech](https://github.com/reazon-research/ReazonSpeech) LICENSE |
+| Training data | ~2,250h of Japanese audio-visual data, from Japanese TV programs | model card, both base and large |
+| Is it a warm start from Meta AV-HuBERT? | **No evidence of one.** The model family is published per iteration: `japanese-avhubert-base-iter1`, `-iter2`, `-iter3`, `-penultimate`, and the final `-base` / `-large`. AV-HuBERT pretraining is iterative (cluster, then mask-predict, repeatedly), and publishing an iter1 checkpoint only makes sense for a run that started from random weights. The cards cite the AV-HuBERT *method* papers, and cite no Meta checkpoint | HF API and model cards, 2026-12-28 |
+| Is the data permissively licensed? | ReazonSpeech's ASR corpus is described as "free for commercial usage" and its toolkit released under Apache-2.0. The AV corpus is the same TV source | ReazonSpeech corpus paper (ANLP 2023), CC BY 4.0 |
+
+**Why this is a lead and not a plan.** Three honest caveats, in descending order of severity:
+
+1. **It is audio-visual.** AV-HuBERT fuses audio and video during pretraining, and the card's usage example feeds both `raw_audio` and `raw_video`. The lip-reading use case is video-only, and the AV-HuBERT paper handles the discrepancy with modality dropout during pretraining. Fine-tuning it video-only is the intended path, but the representation was shaped by audio it will not see at inference.
+2. **It is Japanese.** Japanese phonology, moraic structure and TV-programme domain are a poor match for our target languages. Transfer has to be measured, not assumed. AV-HuBERT's own paper notes the masked-language-modelling objective is language-dependent and that mixing languages increases domain discrepancy, which cuts against the English-base plan's multilingual ambition.
+3. **The licence chain of the AV corpus is inferred, not read.** The ASR corpus is documented as commercially free; the specific 2,250h AV subset's terms are not separately published. This is exactly the gap that sank Visema-1, and it is why this stays a candidate.
+
+The two variants to note: `japanese-avhubert-large_noise_pt` is **CC BY-NC 4.0** and `avista-large-plus-v2` is **CC BY-NC 4.0**. Both are excluded. `enactic/avista-*` (the AVista fine-tuned family, `apache-2.0` except that one NC variant) is fine-tuned for transcription and alignment rather than pretraining, so it is a recognizer, and falls back under the pattern above.
+
+**Recommended posture: register as `candidate`, and let spike S9 decide.** The cheap version of the test is "does a video-only fine-tune of this encoder beat our from-scratch English model on the same GRID recipe". If it does not, the permissive-init path is closed and we have spent one MPS session finding out.
+
+### The most important legal finding: the teachers are clean
+
+Both ASR teachers we already use, and the ones we could switch to, permit commercial use and place **no restriction on what you do with their transcript outputs**.
+
+| Teacher | Licence | Read from | Restriction on outputs |
+|---|---|---|---|
+| `nvidia/parakeet-tdt-0.6b-v3` | CC BY 4.0 | Model card, "GOVERNING TERMS: Use of this model is governed by the CC-BY-4.0 license" | None stated. Attribution required |
+| `openai/whisper-large-v3` and all `.en` variants | **MIT** at [github.com/openai/whisper/blob/main/LICENSE](https://github.com/openai/whisper/blob/main/LICENSE) (the HF model cards carry `license: apache-2.0` in their frontmatter, which is inconsistent with the repo; both are permissive) | Model card licence field and the repo LICENSE | None stated. Cautions against non-consensual recording, not against training on transcripts. There is no API-style "output may not be used to develop competing models" clause, because the open weights are not governed by the OpenAI API terms |
+| `facebook/wav2vec2-base` | Apache-2.0, LibriSpeech CC BY 4.0 | Model card | None stated. Apache-2.0 places no restriction on distillation or on shipping a model trained on another model's frame-level representations |
+| `Qwen/Qwen3-ASR-0.6B` / `-1.7B` | Apache-2.0 | HF tags, not gated | None. No output, distillation or competing-model clause |
+
+This matters because it is the load-bearing assumption of the whole pipeline: **we auto-label video with a permissive ASR teacher and train on the transcripts.** Both the auto_avsr scaling result and Yeo et al. show that auto-labels work about as well as human labels for VSR, and auto_avsr found the choice of teacher barely mattered. So the teacher is not the bottleneck and never was.
+
+The register already accepts Parakeet for pseudo-labels and wav2vec2-base as a frame-level teacher. Whisper large-v3 should be registered as a candidate teacher for the languages Parakeet handles poorly, with the throughput caveat already recorded in [data.md](../memory/data.md).
+
+## Part 2 — Data: the actual bottleneck
+
+### The MultiVSR finding, and why it is a trap rather than a gift
+
+`sindhuhegde/multivsr` on Hugging Face is tagged **`license: mit`**, 12,000 hours, 13 languages, 1.6M clips over 123K YouTube videos, word-aligned transcripts. On the surface this is exactly what we need, and it contradicts the "no licence stated" row in [multilingual.md](../multilingual.md).
+
+It does not hold up:
+
+- The MIT tag is on the **dataset card**, and what the repository actually distributes is `multivsr.tar` (transcripts with word timings, face-track `.pckl`), five CSVs and `ytids.txt`. Total 43 GB, no video.
+- The video is fetched separately: "In the filelists folder, `ytids.txt` contains the list of video ids … `python download.py`" pulls full-length videos from YouTube.
+- Nothing in the card, the paper, or the download instructions says the source videos are Creative Commons. The sample rows are ordinary commercial YouTube channels. This is not a CC-filtered corpus like YouTube-Commons.
+
+So the MIT licence covers the metadata the authors wrote. It cannot license video they do not own, and the download step is the same unofficial YouTube fetch we already do for YouTube-Commons, **without** the CC-BY provenance that makes our chain defensible.
+
+**Verdict: `research-only` at best, and not even a useful research source for us, because the transcripts have no permissive video behind them.** What MultiVSR *is* good for: the model weights' reported mTEDx numbers are the benchmark we compare against, and the paper's central result (joint multilingual training beats per-language monolingual models) is directly relevant to the English-base plan.
+
+**Recommendation: register MultiVSR as `research-only` with this reasoning, and correct the "no licence stated" row in multilingual.md to "card says MIT for the metadata; the video is unlicensed YouTube."** Do not fetch it.
+
+### Silent-speech corpora: the missing domain
+
+Silent mouthing has flatter lip kinematics than audible speech, and the models that read audible talking heads fail on it. SilentWhisper's published numbers make the point: its camera-only silent WER is 38.79% on personal clips and 46.17% on a held-out speaker, while its faint-whisper boosted WER is 4.22%.
+
+The 3.5 card names its silent sources. We checked each one:
+
+| Dataset | Rows | Licence | Note |
+|---|---|---|---|
+| `eschmechel/stormhacks-lipread-recordings` | 239 | **unstated** | Prompted sentences, mouth crops |
+| `eschmechel/heard-lipread-pairs` | 12 | **unstated** | Opt-in user pairs from the heard app. 96x96 crops + confirmed text |
+| `diddmstjr/confusable-100-lipreading` | <1K | CC BY-NC-SA 4.0 | Rejected: NC and SA |
+| `Shofo/shofo-talking-head-en` | 1K–10K | other | Needs review |
+| `MaximilianH/grid-lipread` | — | CC BY 4.0 | GRID lip crops, resized to 88x88. Accepted, bootstrap only |
+
+**There is no permissively licensed silent-speech corpus at any useful scale.** The two unstated ones total 251 rows. This is a gap we can fill ourselves, and it is arguably the highest-leverage data we could collect, because:
+
+- It is the domain the app actually runs in.
+- Nobody else has it under a permissive licence, so it would be a genuine contribution rather than a re-tread.
+- The `heard-lipread-pairs` card shows the collection mechanism already works: opt-in, mouth-only crops, user-confirmed text. That is exactly the M4 flywheel the register calls "THE primary Track B data hope".
+
+### Sources by what they can actually deliver
+
+| Source | Licence | Realistic usable hours | Transcripts | Verdict |
+|---|---|---|---|---|
+| YouTube-Commons | CC BY 4.0, uploader-asserted | ~200h ceiling for English (measured in data.md) | Auto captions, need checking | Keep, but it cannot reach 400h alone |
+| Internet Archive gov.* | Public domain (US federal) | Unmeasured, ~816 items found | `.asr.srt`, ASR-generated | Promote after the legal read |
+| VOA language services | Public domain, VOA shots only | es ~1,030h, fr ~740h, pt ~710h before filtering | None, Parakeet pseudo-labels | **The largest accepted non-English source we have** |
+| Casa Rosada | CC BY 2.5 AR | ~204h, few distinct speakers | YouTube auto captions | Accepted, speaker diversity is the limit |
+| Palazzo Chigi | CC BY 3.0 | Unmeasured | Auto captions expected | Accepted |
+| EC Audiovisual Service | CC BY 4.0, EU-owned | Unmeasured | Not checked | Accepted, verify original audio not interpretation |
+| Wikitongues | Mostly CC BY-NC 4.0; espnet mirror is CC BY-NC-SA 4.0 | ~54h across 466 languages | 283 of 862 with captions | **Rejected as a bulk source.** Per-file CC BY exists but needs per-file review |
+| GRID, Lombard GRID, AMI, DeepLips | CC BY 4.0 | Bootstrap scale | Manual | Accepted, pipeline checks only |
+| Consented self-recording | User-owned | Unbounded | Exact by construction | **The only route that removes every caveat at once** |
+
+### The lead that changes the arithmetic: public-domain video by statute
+
+Everything above rests on somebody asserting a licence. The second research pass found a category where nobody asserts anything, because the licence is statutory: **parliamentary and government video, where the video and a verbatim human transcript both exist.** This is a different risk profile from every other row in the table, and it is the first permissive route with enough hours behind it.
+
+| Source | Licence basis | Language | Scale | Transcripts | Verdict |
+|---|---|---|---|---|---|
+| **US House of Representatives floor** ([live.house.gov](https://live.house.gov/), Office of the Clerk) | **Public domain by 17 U.S.C. 105**, not uploader-asserted. Verified on the [GPO policies page](https://www.govinfo.gov/about/policies): "Copyright protection under this title is not available for any work of the United States Government". C-SPAN's own copyright page makes the same distinction for the chamber floor feeds it carries | English | **~5,000-10,000h estimated**, 2017-present, one full-floor recording per session day | **Human verbatim** via GovInfo CREC, per-speaker `bioguideId` and party in MODS, split by agenda item | **The single largest permissive lead found** |
+| US House floor, caption side | same public-domain footage | English | same | HouseLive WebVTT, labelled "Text compiled from unreviewed Closed Captions", every speaker `UNIDENTIFIED SPEAKER` | Use CREC, not this |
+| [DVIDS](https://www.dvidshub.net/about/copyright) (US DoD visual information) | Public domain, US Government works. Site states "Commercial Use Authorized" and "All media on the site is produced by U.S. DoD or Federal Agency and is in the public domain unless other copyright status is indicated" | English + some Spanish | 1.8M+ assets total; video subset unenumerated, so **no verified hour figure**. Expect hundreds to thousands of interview/briefing hours | Timed SRT and WebVTT via `closed_caption_urls`, `has_captions=1` filter | **Accepted as a candidate**, per-asset credit check required |
+| Congreso de los Diputados (Spain) | Bespoke reuse notice: no alteration, no distortion, cite the source, state the last update date. **Not CC BY**, and clause (a) reads as a de-facto no-derivatives condition | Spanish | Thousands of hours of podium speech, per-intervention MP4 plus per-sitting HLS | Human, near-verbatim Diario de Sesiones per sitting; open-data records carry a direct MP4 URL and start/end clock times per intervention | Candidate, condition-sensitive |
+| Alþingi (Iceland) | Statutory: Icelandic Copyright Act 73/1972 Art. 22 permits reproduction of debates in public assemblies, extended by Art. 46(3) to film. **But** the producer's neighbouring right in Art. 46(1) is a separate 50-year right, so this is a legal judgement, not a granted licence | Icelandic | ~1,000-3,000h, mostly fixed-camera podium | Human verbatim per speech with exact ISO start/end times, via a documented XML service | Candidate, legal judgement |
+| Câmara dos Deputados (Brazil) | Official terms: portal content is public domain and freely reproducible with attribution to "Câmara dos Deputados". **No NC clause, no AI clause** | Portuguese | Several thousand hours estimated, no published total | Human, per-speech full text with start clock time via Open Data API v2 | Candidate, but the clean host is robots-blocked and the video path is YouTube |
+| Senado de España | CC BY 4.0 **plus** a no-alteration-of-content-and-metadata clause that contradicts the derivative-works sentence, and the statement covers the open-data subportal rather than the video player | Spanish | Unmeasured | Human Diario-style text per session | Candidate, video reuse unconfirmed |
+
+**Why this class is worth more than its size.** The two objections that killed every other source do not apply. It is not uploader-asserted, so adversarial point B does not bite. And the transcripts are human and verbatim, so the pseudo-label teacher stops being load-bearing for these sources. The remaining cost is engineering: joining CREC text to the video is real work, and speech-level timing exists only in C-SPAN's bot-challenged chronicle, so some ASR re-alignment is needed. That is tractable, and it is a very different problem from having no data.
+
+**Two traps, recorded so nobody walks into them.** C-SPAN's floor feed is public domain, but C-SPAN's *general* policy is not: committee hearings are not public domain, downloading is forbidden, and segments return 403. Use `live.house.gov`, never `c-span.org`. And the UK's Parliament video licence effective 2026-04-01 explicitly bans training AI on the footage, which is a reminder that the licence terms in this class are moving and must be re-read, not cached.
+
+**The arithmetic that decides the plan:** the scaling plan needs roughly 400h of labeled English to leave the memorisation regime, and the measured YouTube-Commons ceiling is around 200h. The non-English accepted sources (VOA especially) are larger than the English one. The House floor estimate is larger than all of them by an order of magnitude, and its licence is the strongest in the table. So the highest-value data work changes shape: it is no longer "more of the same YouTube harvest", it is (a) measuring the actual yield of the House floor, DVIDS and VOA after face and speaking-face filtering, (b) building the CREC-to-video join, and (c) standing up consented recording for the silent domain that no public source covers.
+
+## Part 3 — Adversarial review
+
+Each of these is a position against the current plan. They are written to be argued with, not to be agreed with.
+
+### A. "The whole Track B premise may be wrong"
+
+If no permissive corpus exists and none can be collected at 400h, then a permissive model that reads lips is not achievable on this budget, and the three published checkpoints are the evidence. The counter is that the scaling numbers come from curated broadcast corpora and nobody has measured the floor for noisy auto-labelled web video with a modern recipe. **The spike that settles it: finish the GRID comparison and run the hour-ladder on the largest accepted source.** If 100h of accepted video with the fixed recipe still produces nothing, that is the finding, and it should be published as such rather than worked around.
+
+### B. "The uploader-asserted CC BY chain is weaker than the register admits"
+
+YouTube-Commons, PeerTube, and the Internet Archive permissive uploads all rest on the uploader's own claim. A Creative Commons mark on a YouTube video is not verified by anyone, and the archive's permissive-upload row already says "YouTube-rip reuploads under CC0 are common". If a substantial fraction of the training data is mislabelled, the shipped Apache-2.0 weights are not clean either, and the attribution CSV does not fix that. **This is the strongest argument for consented recording over harvesting, and it does not depend on any modelling result.**
+
+*Updated by the second research pass: this argument now has a partial answer.* Public-domain-by-statute video does not depend on an uploader's claim, and the House floor and DVIDS carry that basis. It does not rescue YouTube-Commons, and it is a different argument for a different set of sources. But "the only clean source is consented recording" was too strong. What survives is narrower and sharper: **for the sources we already have, the uploader-assertion risk is real and unmeasured, and the fix is to move the bulk of the hours onto statutory sources rather than to keep adding harvest volume.**
+
+### C. "Phonemes may not transfer the way the plan assumes"
+
+The English-base plan bets that a phoneme output makes cross-language fine-tuning cheap. The evidence is thin: VALLR's 18.7% at 30h is unexplained (the paper does not say what the vision encoder started from), and the viseme literature cuts the other way — Howell and Cox found that merging phonemes into visemes *hurt*, because context modelling matters more than unit count. A phoneme inventory shared across English, Spanish, French, Italian and German also hides real differences: Spanish has no /v/ vs /b/ distinction, French has nasal vowels English lacks, and German has the ich/ach contrast. **The spike that settles it: `small-fixed-phones` against `small-fixed-chars` on GRID, which is already planned and never ran.**
+
+### D. "A smaller model is a guess, not a finding"
+
+The architecture study recommends shrinking from 239M to 10–40M on an analogy to Conformer ASR results, and explicitly says "we found no matching size study for lip reading". The one data point we have, `small-fixed-chars` at 33M reaching 43.3% on GRID training speakers, does not separate "smaller is better" from "the fixed recipe is better", because the run changed both at once. **The fix is already in the planned run matrix: `full-fixed-chars` isolates the recipe from the size. Run it before committing to the small model.**
+
+### E. "The crop gap is a 6-point handicap with no known cause"
+
+Training crops come from MediaPipe, the device uses Apple Vision, and the measured cost is 5.8 to 7.5 WER points on GRID. Three ablations (temporal, photometric, geometric) all came back dead. If the cause is residual distributed landmark noise, it may not be fixable by calibration at all, and every trained model carries that handicap into the app. **The cheapest decisive move is to generate training and evaluation crops through the same path, which converts an unexplained gap into a non-issue by construction.**
+
+### F. "Silent-domain data matters more than another 100 hours of talking heads"
+
+The app reads silently mouthed speech. Every accepted source is audible talking-head video. The published gap between audible and silent domains is large, and SilentWhisper's own numbers show it: same model, 4.22% faint-whisper versus 38.79% silent. Adding audible hours may improve a benchmark that does not measure the product. **The spike that settles it: score the app's current English model on silent clips versus audible clips from the same speaker, and put the delta in the ledger.** If the delta is large, the data plan should be re-pointed at silent recording before any more audible harvesting.
+
+### G. "The House floor lead may be a licence mirage"
+
+Public domain by statute is stronger than an uploader's claim, but it is not the same as a licence we hold. Three ways this could fail, and each needs a check before we build a pipeline on it.
+
+The first is scope. 17 U.S.C. 105 covers "work prepared by an officer or employee of the United States Government as part of the person's official duties". The House floor recording is made by the Clerk's recording studio, so the video is government work. But the *people on camera* are not government employees, and their likenesses and their speeches are not government works. Public domain in the recording does not mean public domain in the faces or the words.
+
+The second is the transcript join. CREC is a document. The House floor video is a recording of proceedings, including things CREC does not contain: votes, procedural interruptions, and the noise of the chamber. If we align CREC text to video naively, we will fabricate speech that was never said, and we will train a lip reader on mismatched pairs. This is the most likely way the House lead produces a broken dataset.
+
+The third is the domain. A rostrum speaker at a fixed camera, delivering prepared remarks about legislation, in a formal register, is a narrow slice of speech. Our target is dictation at a desk.
+
+**The spike that settles it: take ten session-days, align CREC to the video by hand, and measure.** Three numbers decide it: what fraction of the recording is usable speech at all, what fraction of CREC sentences can be aligned to the right video span, and whether the speaker's face is visible and frontal enough for mouth crops. If CREC alignment lands below some threshold, the hours are not usable no matter how many there are.
+
+### H. "A permissive init would let us skip the data problem, which is exactly why we should distrust it"
+
+`enactic/japanese-avhubert-*` is the one artefact in this document that would let us skip the hard part. That is a reason for suspicion, not enthusiasm.
+
+The argument: AV-HuBERT's own paper reports that pretraining cuts LRS3 WER from 62.3% (LARGE, from scratch) to 28.6% (LARGE, pretrained). If a permissive encoder reproduces even part of that on our data, the 400-hour target could become a 40-hour target, and the entire Track B data problem shrinks to something we can finish. That is a large prize, and large prizes attract motivated reading of the evidence.
+
+The counter: the pretrained model is Japanese, audio-visual, and its corpus licence is inferred rather than read. The reported 62.3% to 28.6% improvement is on LRS3, an English lip-reading benchmark, against a model trained on LRS3-family data; it does not transfer automatically to a different language, a different domain, and a different licence regime. The AV-HuBERT paper itself notes the masked-prediction objective is language-dependent and that mixing languages increases domain discrepancy.
+
+**The spike that settles it: S9 below, and it is cheap.** One video-only fine-tune on the GRID recipe against our from-scratch baseline. If the permissive init does not beat from-scratch on the one benchmark where we can measure learning at all, the question is closed, and we have learned it for the price of one MPS session rather than a data campaign.
+
+## Part 4 — Observability: what we can and cannot see
+
+The eval layer is strong. The layers before it are not.
+
+### What exists and works
+
+| Layer | Instrumentation | State |
+|---|---|---|
+| Scoring | `eval/run.py` → `eval/results.jsonl`, append-only, model_hash + dataset_hash + normalization + verdict | Solid. 19 rows |
+| Gating | Four suite kinds, loader refuses a non-accepted `shipping-gate` | Enforced in code |
+| Parity | `wer_delta`, `argmax_agreement`, `compare_window_latency_ms` per window length | Wired with thresholds |
+| Mining | `fetch_report.jsonl`, `prefilter_report.jsonl`, per-video rows, `--resume` | Present |
+| Cleaning | `verdicts.jsonl` with `mismatch`, `core_mismatch`, `asr_words`, reasons | Present |
+| Packaging | `dataset_manifest.py` refusals are listed, never dropped silently; splits computed not read | Present |
+| Training | Lightning `metrics.csv`, `train_log.jsonl`, MPS memory, throughput | Present |
+| Provenance | Register with status per source, licence text URL and retrieval date | Present |
+
+### The gaps, in order of what they block
+
+1. **The shipping gate is empty.** `shipping-permissive-v1` reports `eligible_clips: 0`, `eligible_speakers: 0`, `status: insufficient-data`. Forty-two clips were held back for not being in the held-out split and five because the reference is not a manual caption. **The one suite that can gate a release has never run.** Everything else is informational. This is the single most important observability fact in the project.
+
+2. **The manual-reference requirement and the data supply contradict each other.** The gate requires manual captions; almost everything we harvest is automatic captions or Parakeet pseudo-labels, both of which are excluded by design. So the gate may stay empty no matter how much we harvest. That is a correct conservative choice, but it means **we currently have no way to measure whether a permissive model is good enough to ship**, and no plan has produced the manual references that would change it.
+
+3. **No teacher-quality metric.** The training signal is the ASR teacher's output. We record per-clip mismatch but never the teacher's own error rate on our domain, and one sample found 10.6% of auto-caption clips should have been rejected. A `label_quality` metric on a hand-checked sample would bound how much of the model's error is the teacher's.
+
+4. **No yield accounting per source.** `data_yield` (accepted hours per wall hour, per source) is the number every schedule depends on. It exists as one estimate for YouTube-Commons and nothing for VOA, Casa Rosada, Palazzo Chigi or the archive.
+
+5. **No speaker-diversity metric.** Several test sets are dominated by one speaker. The Italian checkpoint's 37 clips come from a single speaker, which the card honestly flags. A `speaker_diversity` field (distinct speakers, top-speaker share) belongs in every manifest.
+
+6. **No silent-versus-audible split in any suite.** The product reads silent speech and no suite measures it.
+
+7. **No phoneme error rate.** The English-base plan outputs phonemes. WER cannot compare a phoneme model to a word-piece model, so the planned comparison is currently unmeasurable.
+
+8. **No hallucination-on-silence metric.** A model that outputs nothing scores 100% WER; a model that invents text on a silent clip is a different and more dangerous failure. SilentWhisper tracks this explicitly (0/11 silence hallucinations) and we do not.
+
+## Part 5 — Spikes
+
+Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Order is by information per unit cost, not by preference.
+
+### S1 — Finish the GRID comparison (unblocks S3, S4, S5)
+
+- **Question:** does the fixed recipe, the model size, or the phoneme output actually change whether the model learns from lips?
+- **Runs left:** `full-fixed-chars`, `small-fixed-phones`, `small-fixed-phones-teacher`. `small-fixed-chars` is done (43.3% / 60.1%), `full-current-chars` was stopped at epoch 14.
+- **Cost:** MPS hours under the `mps:gpu` lease. No new data.
+- **Metric:** WER on training and unseen GRID speakers, through `eval/run.py`.
+- **Gate:** a run must beat the 80% guessing floor on unseen speakers to count as learning. `full-fixed-chars` isolates recipe from size; `small-fixed-phones` isolates output units.
+- **Kill criterion:** if the schedule is too short to separate the runs, extend the epochs rather than draw a conclusion, as training.md already warns.
+
+### S2 — Build the English held-out set and score the app's model on it (unblocks the target)
+
+- **Question:** what is the actual number a permissive English model has to beat?
+- **Why first:** english-base.md says the target "should be measured on our own English held-out set", and that set does not exist. Without it the "within 17 points, then within 5" gates are not measurable.
+- **Cost:** data assembly plus one harness run. The app model is research-only, so this is a `research-reference` suite, informational only.
+- **Metric:** WER on the new English held-out set, plus the silent-versus-audible split from adversarial point F.
+- **Gate:** none. This produces the yardstick every later gate is defined against.
+
+### S3 — Measure VOA and government-source yield (unblocks the data plan)
+
+- **Question:** how many usable hours do the largest accepted non-English sources actually deliver after face, speaking-face and language filtering?
+- **Cost:** a bounded harvest job per source. VOA es/fr/pt are the priority because they are the biggest and the least measured.
+- **Metric:** `data_yield` — accepted hours per source video-hour, distinct speakers, top-speaker share.
+- **Gate:** a source is worth scaling only if its measured yield beats the YouTube-Commons rate.
+- **Register:** each source needs its row updated from the estimate to a measured figure.
+
+### S4 — Silent-speech recording pilot (unblocks the product)
+
+- **Question:** can we collect consented silent-mouthing data at a rate that matters, and does training on it move silent WER?
+- **Design:** opt-in, mouth-only crops at 25fps, user-confirmed text, exactly the `heard-lipread-pairs` shape. Both audible and silent takes of the same prompts so the domain gap is measurable on one speaker.
+- **Cost:** recording tooling plus participant time. No GPU.
+- **Metric:** clips per participant-hour, silent WER on held-out speakers, and the silent/audible delta.
+- **Gate:** consent and licence clarity are a precondition, not a metric. A clip without a signed CC0 or CC BY grant does not enter the manifest.
+- **Why it ranks this high:** it is the only spike that produces data nobody else has, in the domain the product runs in, with no uploader-assertion caveat.
+
+### S5 — Crop-path unification (unblocks a known 6-point handicap)
+
+- **Question:** does generating training and eval crops through one path remove the MediaPipe-versus-Vision gap?
+- **Cost:** engineering, no training.
+- **Metric:** `crop_agreement`, and WER on `vsr-eval-grid` versus `vsr-eval-grid-mediapipe` after unification.
+- **Gate:** the gap should fall below the noise floor of the existing parity runs. If it does not, the cause is in the landmarks themselves and the handicap gets recorded instead of chased.
+
+### S6 — Teacher-quality audit (unblocks trust in the labels)
+
+- **Question:** how wrong is the ASR teacher on our actual clips?
+- **Cost:** hand-checking a stratified sample, no GPU.
+- **Metric:** `label_quality` — teacher WER against hand-checked references, per language and per caption kind.
+- **Gate:** if teacher error exceeds the clip-acceptance threshold, the acceptance rule needs changing before more data is collected.
+- **Note:** this also produces the manual references the shipping gate needs, which makes it the cheapest way to attack gap 1 and gap 2 at once.
+
+### S7 — Fill the shipping gate (unblocks releasing anything)
+
+- **Question:** can `shipping-permissive-v1` reach 50 clips from 10 speakers with manual references?
+- **Cost:** follows from S4 and S6.
+- **Gate:** the suite's own floors. Until it runs, no permissive model can be called shippable, and that should be said plainly in any release note.
+
+### S8 — Register the missing teachers and metrics (unblocks S1–S7 measurement)
+
+- **Question:** can the harness express what the plan needs to measure?
+- **Work:** add `per`, `label_quality`, `data_yield`, `speaker_diversity`, `silence_hallucination_rate` to the harness behind the existing versioning rules; register Whisper large-v3 as a candidate teacher; correct the MultiVSR row.
+- **Cost:** engineering only.
+- **Gate:** each new metric gets a fixture run proving it computes a number, never a quality claim, matching the existing fixture discipline.
+
+### S9 — Does a permissive pretrained init beat from-scratch? (unblocks the whole permissive path)
+
+- **Question:** does `enactic/japanese-avhubert-base` used as a video-only encoder init beat our from-scratch encoder on the same recipe and the same data?
+- **Why it is cheap:** it is one training run on the GRID tree that already exists, scored through `eval/run.py` on the same suite. No new data, no new licence work.
+- **Metric:** WER on training and unseen GRID speakers, exactly as S1 reports it, so the two are comparable.
+- **Gate:** the init must beat `small-fixed-chars` (43.3% train, 60.1% unseen) on the unseen-speaker number, on the same recipe, to count. If it does not, the permissive-init path is closed and we publish that finding.
+- **Caveat to record with the result:** the encoder is Japanese and audio-visual, so a negative result is evidence about *this* init on *this* task, not proof that no permissive init can work.
+- **Blocker:** the AV-HuBERT encoder is a different architecture from our auto_avsr Conformer. It needs an adapter or a second export path, which is why this is a candidate and not a plan. Check the shape mismatch before committing MPS time.
+
+### S10 — Measure the House floor lead (unblocks the data plan)
+
+- **Question:** how much usable, alignable, frontally-visible speech does one House session-day actually yield, and can CREC text be aligned to it correctly?
+- **Cost:** one bounded harvest of ten session-days plus a hand-aligned sample. No GPU.
+- **Metrics:** `data_yield` (accepted hours per session-day), `label_quality` on the hand-aligned sample (CREC-to-video alignment error), `speaker_diversity`, and the fraction of frames with a usable frontal face.
+- **Gate:** this spike has to answer adversarial point G before any pipeline is built. Specifically: if the hand-aligned CREC span error is large enough to mispair speech and video, the source is rejected regardless of its hour count, because a lip reader trained on mismatched pairs is worse than one trained on nothing.
+- **Register:** the House floor, DVIDS, Congreso, Alþingi, Câmara and Senado rows get their status set from this spike, not from the estimate.
+- **Trap to avoid:** use `live.house.gov` and GovInfo CREC. C-SPAN's general policy is not public domain, forbids downloading, and returns 403 on segments.
+
+## Part 6 — What we are explicitly not doing
+
+- **Not fine-tuning or distilling from any published VSR checkpoint.** Every one we verified is research-only, including the Apache-tagged ones. The auto_avsr checkpoint stays a yardstick, never a teacher or an init.
+- **Not fetching MultiVSR.** The MIT tag covers metadata; the video is unlicensed YouTube.
+- **Not adopting the RAVEn or BRAVEn encoder.** Same pretraining requirement, no usable weights, and it would cost a second export path.
+- **Not pursuing SSL pretraining further until the data exists.** Stage 1 passed its health gate and showed no measurable gain. The scaling plan's own numbers say the payoff needs hundreds of unlabeled hours we do not have.
+- **Not relaxing the shipping gate's manual-reference rule to make it run.** An empty gate is a finding, not an inconvenience.
+- **Not treating Visema-1 as a permissive init.** Its weights' training data is undisclosed and its own card says not for commercial deployment. Revisit if Visema-1.5 publishes the corpus and it turns out clean.
+- **Not using the NC variants in the `enactic` family.** `japanese-avhubert-large_noise_pt` and `avista-large-plus-v2` are CC BY-NC 4.0 and are excluded even though their siblings are Apache-2.0.
+- **Not treating the House floor estimate as usable hours.** The 5,000 to 10,000 hour figure is a session-day count times a typical floor length, not a measurement, and it assumes CREC aligns to the video. S10 measures it or the source stays a candidate.
+- **Not assuming a permissive corpus licence covers the faces in it.** Public domain in the recording is not public domain in the likeness or the speech of the people on camera. That distinction is recorded per source in the register, not waved through.
+
+## Verification log
+
+Every external claim above was checked on 2026-12-28 against the page named. arXiv identifiers cited in the Gemini conversation were resolved individually and all exist: 2602.19316 (USR 2.0), 2503.21408 (VALLR), 2606.00751 (Head-Pose-Aware VSR with FiLM), 2606.07259 (Assessing True Generalisability of AVSR), 2603.07263 (Seeing the Context), 2601.18177 (Lip-Siri), 2606.07435 (The Lipreading Gap), 2611.33117 (Read My Lips), 2406.12233 (SyncVSR), 2309.08535 (Yeo et al.), 2610.19559 (FLARE), 2605.28456 (DLLM-VSR).
+
+One correction to that conversation worth recording: it describes the English auto_avsr checkpoint as Apache-2.0. The code is Apache-2.0; the weights are not, and this repository's register already classifies them research-only. The distinction is the whole problem.
+
+Second research pass, 2026-12-28. The permissive-corpora sweep checked these directly rather than trusting the sources it was given: the HouseLive session-days endpoint `https://liveproxy-azapp-prod-eastus2-003.azurewebsites.net/sessiondays/2026` returns HTTP 200 with real session-day records; `live.house.gov` returns HTTP 200; the GPO policies page carries the 17 U.S.C. 105 text; the DVIDS copyright page carries "Commercial Use Authorized" and the public-domain statement; the ReazonSpeech repository is Apache-2.0 and its `pkg/avsr` package ships the AV-HuBERT models; every `enactic/*` model's `cardData.license` and `license:` tag was read from the HF API, which is how the two CC BY-NC 4.0 variants in that family were found.
+
+Two licence traps worth naming. C-SPAN's floor feed is public domain but C-SPAN's general policy is not, forbids downloading and returns 403 on segments, so the source must be `live.house.gov`. And the UK Parliament's video licence effective 2026-04-01 explicitly bans using the footage to train AI, which is the reason this class of licence has to be re-read per source rather than cached once.
+
+Rejected in this pass, all verified from the primary page: UK Parliament, Oireachtas, Stortinget (explicit "not for training AI" clause), Bundestag, Tweede Kamer, Folketinget, Riksdagen, Parliament of India, Canada, Australia, C-SPAN outside the floor feeds, NPTEL (CC BY-NC-SA on the live FAQ) and Prelinger (not blanket public domain). EuroSpeech and WorldSpeech are audio-only and CC BY-NC 4.0 at the dataset level, so they are no shortcut to the underlying video. `Soul-AILab/VividHead` is tagged CC BY 4.0 but its own card says non-commercial and that the samples are scraped web video. `FreedomIntelligence/TalkVid` is CC BY-NC 4.0 and needs a signed agreement. None of the silent-mouthing corpora changed status: StormHacks and Heard still carry no licence at all, and Confusable-100 is CC BY-NC-SA 4.0 at 3.4 minutes.
