@@ -346,7 +346,7 @@ def fetch_day(day: str, work: Path, start: float, duration: float, max_width: in
 
     ledger = out / "report.jsonl"
 
-    video_names = [playlist.init_uri] + [playlist.segments[i] for i in indices]
+    video_names = ([playlist.init_uri] if playlist.init_uri else []) + [playlist.segments[i] for i in indices]
     download_many(asset_base, video_names, segments_dir, ledger, label="video")
 
     # The video renditions are video-only; audio is a separate HLS media playlist
@@ -364,7 +364,9 @@ def fetch_day(day: str, work: Path, start: float, duration: float, max_width: in
         audio_playlist = HlsPlaylist(http_get(asset_base + audio_uri).decode("utf-8"))
         audio_indices = audio_playlist.window(start, duration)
         audio_dir.mkdir(parents=True, exist_ok=True)
-        names = [audio_playlist.init_uri] + [audio_playlist.segments[i] for i in audio_indices]
+        names = ([audio_playlist.init_uri] if audio_playlist.init_uri else []) + [
+            audio_playlist.segments[i] for i in audio_indices
+        ]
         audio_rows = download_many(
             asset_base, names, audio_dir, out / "audio_report.jsonl", label="audio"
         )
