@@ -1,10 +1,21 @@
 # English base model
 
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 ## Goal
 
 An English lip-reading model with MIT or Apache-2.0 weights that predicts phonemes, scores comparably to published base models from 2023 to 2026, and serves as the starting point for every other language.
+
+## Scope settled on 2026-12-28
+
+**VSR is the deliverable. Audio is a training-time teacher only.** This was raised as a question and answered against the primary literature; see [the decision log entry](../decisions.md). The reasoning in one paragraph: on LRS3 auto_avsr reports audio-only 1.0% WER against visual-only 19.1%, and AVSR's headline gains are a noise result (AV-HuBERT 5.8% AV against 15.7% audio-only at 0 dB babble). The app reads lips from often-silent video, where the audio branch contributes nothing, so shipping AVSR would buy an equal-or-slightly-worse VSR branch for roughly double the preprocessing and a second ONNX export and parity gate. Audio stays in the training loop as the RAVEn-style teacher (`ops/vsr_train/ssl_raven.py`) and disappears before export.
+
+**Modality dropout is not a quality lever.** Makino et al. 2019 (arXiv 1911.04890, Table 3): a video-only model trained from scratch gives 48.5% WER on YTDEV18, an A+V model with no dropout evaluated video-only collapses to 98.8%, and 30% audio dropout recovers 50.3%, which is parity, not improvement. The mechanism that does help a video-only model is audio-visual SSL pretraining through teacher targets, which is a different thing. **Caveat that matters for us specifically:** Chang et al. 2023 (arXiv 2312.10088) replicate the LSTM result but report Conformers do attain robustness with dropout. Our encoder is a Conformer, so the LSTM numbers describe the mechanism and not necessarily our model. If modality dropout is ever tried here it gets measured on our encoder, not assumed either way.
+
+**No raw-frame arm for now.** The one strong face-input result (Zhang, Wan and Pan 2022, arXiv 2205.14295) is conditional on AV-HuBERT SSL pretraining: without it, face input is worse at 30h and about equal at 433h (57.1 against 57.8). Our own 2026-12-22 crop-gap ablation already ruled out temporal, photometric and geometric causes and attributed the ~6-7.5 WER point gap to residual landmark/warp noise, which raw frames would not remove. The cheaper fixes are unifying the training and device crop paths and adding fixed-per-clip cropping (LiteVSR2, arXiv 2409.07210 section 2.3).
+
+**No permissive English initialisation exists.** Two HF repos that look like one are traps: `vumichien/AV-HuBERT` re-tags Meta's non-commercial weights over NC-ND data, and `espnet/msk_lrs3_train_avsr_avhubert_large_extracted_en_bpe1000` is tagged cc-by-4.0 while its own config points at Meta's `large_vox_iter5.pt`. `enactic/japanese-avhubert-base` and `-large` stay the only candidate init.
+
 
 ## What "comparable" means
 
