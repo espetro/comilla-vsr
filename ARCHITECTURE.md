@@ -179,7 +179,7 @@ flowchart TB
 
 The finding that shapes the plan: **there is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips.** Accepted open-vocabulary real video is still far below the training need. GRID is controlled training data, not open-vocabulary evidence. That is why the plan is still a data-collection plan, with GRID used to measure model and training choices cheaply.
 
-The House floor lead is closed by owner direction after repeated licence risk. DVIDS remains a separate statutory candidate with commercial use authorised, but its talking-head hours and transcript alignment are unmeasured. The dataset-release goal is also closed: sources are documented and attributed in the register, model cards and paper, and no media corpus or reconstruction package is shipped.
+The House floor is a training-only candidate after the owner re-read House Rule V. It is not counted as accepted scale because clip-level CREC alignment is still unproven and because the use-rights reading must stay explicit. DVIDS remains a separate statutory candidate with commercial use authorised, but its talking-head hours and transcript alignment are unmeasured. The dataset-release goal is closed: sources are documented and attributed in the register, model cards and paper, and no media corpus or reconstruction package is shipped.
 
 ## Training: what is trained and what is not
 

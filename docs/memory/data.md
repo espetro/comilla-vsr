@@ -8,7 +8,7 @@ Any licence that lets our weights ship under MIT or Apache-2.0 is fine, with or 
 
 ## Sources
 
-There is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips. We build the data ourselves: CC-licensed YouTube video located through YouTube-Commons, Internet Archive items, government and public broadcaster material accepted in the register, and GRID and similar corpora for controlled training and pipeline checks.
+There is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips. We build the data ourselves: CC-licensed YouTube video located through YouTube-Commons, Internet Archive items, government and public broadcaster material accepted in the register, and GRID and similar corpora for controlled training and pipeline checks. The US House floor is a training-only candidate with large possible English scale, but it is not accepted training data until clip-level CREC alignment passes and the use-rights decision is recorded. House media and derived clips are never redistributed.
 
 YouTube-Commons supplies transcripts and provenance, with no video and no timestamps. Random rows are mostly not talking heads, so filter candidates before downloading. A detected face does not show that the visible person is the one speaking. GRID is accepted training data for controlled model work and may be part of a training mixture with attribution, but it is too small and closed-vocabulary to supply open-vocabulary scale. No dataset release is planned: sources are documented in the register, model cards and paper rather than redistributed.
 
@@ -18,7 +18,7 @@ The decision log records 772 labeled clips, 2.68 h, in the v4 tree. The manifest
 
 A separate CC BY YouTube harvest (`vsr-en` in the temp area) had 7,941 clips through the transcript check at 10:15 on 2026-12-27: 19.48 h passed, 5.78 h flagged, 2.15 h rejected (results in `vsr-en/out/work/stt_en.jsonl`). Another 1,902 clips were waiting to be checked at that point. The harvest was stopped at 17:35 the same day for the wind-down; it can be resumed by running `vsr-en/runner/deep_en_v4.py` with a new deadline. Clips cut after 16:00 may not be checked yet. Its first batch may overlap the v4 tree.
 
-The known YouTube lists cannot reach 400 h. The deeper pass had at most 116 h of caption windows left before the face and transcript checks, and the unused ranked candidates were estimated at about 60 h. Even at full yield that ends near 200 h, so new English sources are needed.
+The known YouTube lists cannot reach 400 h. The deeper pass had at most 116 h of caption windows left before the face and transcript checks, and the unused ranked candidates were estimated at about 60 h. Even at full yield that ends near 200 h, so new English sources are needed. The House floor is the largest unmeasured statutory candidate; DVIDS is another statutory candidate with explicit commercial-use language but unknown talking-head yield.
 
 ## Transcripts
 

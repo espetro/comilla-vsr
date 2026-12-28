@@ -13,7 +13,7 @@ A licence and landscape review on 2026-12-28 reshaped the plan:
 
 The next effort is the performance baseline in issue #15, then the quality spikes in that plan. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
 
-**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 Casa Rosada, #3), model and performance (#15 performance-first spikes, #12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed. The House floor issue (#9) and dataset-release issue (#14) are closed as not planned by owner direction.
+**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 Casa Rosada, #9 House floor alignment, #3), model and performance (#15 performance-first spikes, #12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement.
 
 A second research pass produced [the open-weights licensing landscape](../research/2026-12-28-open-weights-licensing-landscape.md), which surveys how the field actually ships permissively licensed models across speech/audio, image/video and text/code. The finding stands as background, but the dataset-release recommendation is withdrawn: the owner closed that goal later on 2026-12-28. Docs and the paper will list the datasets used, with provenance and attribution, and no media corpus or reconstruction package will be released.
 
@@ -36,7 +36,7 @@ No German model was trained.
 - **One permissive init lead exists.** `enactic/japanese-avhubert-base` is Apache-2.0, pretrained from scratch on about 2,250 hours of Japanese audio-visual data. It is a candidate for spike S9, not a plan: it is Japanese, it is audio-visual, and its corpus terms are inferred rather than read.
 - **`alisharjeell/SilentWhisper3` is not permissively licensed.** Its card says the Auto-AVSR visual backbone is "research / non-commercial weights". The valuable part is its recipe and its named silent-speech data sources, not its weights.
 - **MultiVSR is a trap.** Its HF card is tagged MIT, but that covers metadata only; the video is unlicensed YouTube fetched separately. Registered research-only. Do not fetch.
-- **The House floor lead is closed.** S10 measured four session-days and corrected the face-detection artifact, but the owner withdrew the lead after repeated licence risk. No House floor clip enters training, evaluation or shipping. DVIDS remains a separate public-domain candidate with commercial use authorised, still unmeasured.
+- **The House floor is a training-only candidate.** The owner first closed it, then reopened it after re-reading House Rule V. The rule text names campaign, advertising and sponsored-broadcast restrictions, not machine-learning training or trained weights. S10 measured four session-days and corrected the face-detection artifact. No House clip enters training until clip-level CREC alignment passes, and no House media or derived clips are redistributed or used as public examples. DVIDS remains a separate public-domain candidate with commercial use authorised, still unmeasured.
 - **The dataset-release goal is closed.** The model card and paper will list the datasets used with attribution. There is no ZONOS3-style partition, redistributable corpus or reconstruction package.
 - **GRID is training data.** It remains too small and closed-vocabulary to prove shipping quality, but it is now the controlled training bed for architecture, modality and performance work. Every GRID clip is audiovisual at the source; `ops/vsr_train/grid_modality.py` writes explicit video, audio and audiovisual training-view manifests.
 - **Performance spikes come first.** P1 measures the steady-state GRID training baseline, P2 measures fused AdamW, and P3 measures per-submodule activation checkpointing before further quality runs.
@@ -52,6 +52,6 @@ No German model was trained.
 5. Finish the GRID comparison, which stopped after one scored run ([training.md](training.md)).
 6. Run the permissive-init comparison, then build the English held-out set and score the app's current English model on it.
 7. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
-8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there. S10 is closed; do not restart it.
+8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there. After P1-P3, finish the S10 clip-level alignment check before considering any House floor training use.
 
 `roadmap.md` does not reflect this direction.

@@ -1,12 +1,12 @@
 # GRID modality preprocessing and dataset rank
 
-2026-12-28. Written after the owner withdrew the dataset-release goal and the House floor lead, directed that GRID be used for model training, and asked what in GRID is audio-only, video-only or mixed.
+2026-12-28. Written after the owner withdrew the dataset-release goal, directed that GRID be used for model training, and asked what in GRID is audio-only, video-only or mixed. The House floor was first closed and then reclassified later the same day as a training-only candidate.
 
 ## Scope correction
 
 The dataset-release goal is closed. The docs and paper will list which datasets were used, with provenance and attribution, but the project will not ship a redistributable media corpus, a licence-partitioned corpus, or a reconstruction package.
 
-The House floor lead is closed for the same reason. The S10 measurement stays in the record as a completed measurement, but no further harvesting, alignment or pipeline work is planned from it.
+The House floor is a training-only candidate. The S10 measurement may finish its clip-level alignment check, but House media is never redistributed or used as a public example, and no House clip enters training unless the alignment gate passes.
 
 GRID is accepted training data under the CC BY 4.0 reading already recorded in [the provenance register](../provenance-register.md). Attribution must travel with weights trained on it. This does not make GRID sufficient for a shipping-quality open-vocabulary model. It makes GRID the controlled training bed for architecture, modality and performance work.
 
@@ -69,14 +69,14 @@ A single ranking would be false precision because the sources do different jobs.
 | Rank | Source | Best use | Why it ranks there | Main limit |
 |---:|---|---|---|---|
 | 1 | GRID | Controlled model training, modality arms, architecture A/B, performance measurement | Synchronized audio and video, manual fixed prompts, word alignments, clean licence reading, already prepared end to end | 51-word closed grammar, about 27.5 usable hours, no open-vocabulary evidence |
-| 2 | Existing English YouTube-Commons harvest | Open-vocabulary English training on real talking heads | Largest validated English open-vocabulary data currently on hand | YouTube acceptability unresolved, caption noise, measured ceiling below the roughly 400-hour need |
-| 3 | Consented silent recording pilot | Product-domain training and evaluation | Only source that directly covers silent mouthing with clean consent | No scale yet |
-| 4 | AMI Meeting Corpus | Natural English conversational video with manual transcripts | CC BY 4.0 and multi-party speech | Low-resolution faces, speaking-face filtering needed, effective hours unmeasured |
-| 5 | VOA, Casa Rosada, Italian government, European Commission | Non-English or multilingual scale after filtering | Large accepted or public-domain source families | Pseudo-labels, speaking-face ambiguity, limited value for the English base model |
-| 6 | DVIDS | Candidate English statutory source | Public domain with timed captions and commercial use stated | Talking-head hours and speaking-face yield unmeasured |
-| closed | US House floor | None | Withdrawn by owner direction after repeated licence risk | Closed regardless of the measured face yield |
+| 2 | US House floor, training-only candidate | Possible open-vocabulary English scale | Statutory public-domain recording, human CREC text, tight rostrum video, measured one-face yield 41-69% | Clip-level alignment unproven, narrow formal domain, no media redistribution, use-rights reading still being clarified |
+| 3 | Existing English YouTube-Commons harvest | Open-vocabulary English training on real talking heads | Largest validated English open-vocabulary data currently on hand | YouTube acceptability unresolved, caption noise, measured ceiling below the roughly 400-hour need |
+| 4 | Consented silent recording pilot | Product-domain training and evaluation | Only source that directly covers silent mouthing with clean consent | No scale yet |
+| 5 | AMI Meeting Corpus | Natural English conversational video with manual transcripts | CC BY 4.0 and multi-party speech | Low-resolution faces, speaking-face filtering needed, effective hours unmeasured |
+| 6 | VOA, Casa Rosada, Italian government, European Commission | Non-English or multilingual scale after filtering | Large accepted or public-domain source families | Pseudo-labels, speaking-face ambiguity, limited value for the English base model |
+| 7 | DVIDS | Candidate English statutory source | Public domain with timed captions and commercial use stated | Talking-head hours and speaking-face yield unmeasured |
 
-GRID ranks first for the immediate training loop because it is the only source that is synchronized, aligned, legally usable, prepared and small enough to iterate on. It does not outrank open-vocabulary sources for shipping quality, because it cannot measure or teach open-vocabulary lip reading.
+GRID ranks first for the immediate training loop because it is the only source that is synchronized, aligned, legally usable, prepared and small enough to iterate on. It does not outrank open-vocabulary sources for shipping quality, because it cannot measure or teach open-vocabulary lip reading. The House floor ranks second as upside, not as accepted scale: it becomes real training data only after the alignment and use-rights gates are settled.
 
 ## Immediate consequence for the spike queue
 

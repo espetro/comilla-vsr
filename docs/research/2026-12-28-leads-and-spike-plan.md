@@ -4,7 +4,7 @@
 
 Read with [ARCHITECTURE.md](../../ARCHITECTURE.md), [the register](../provenance-register.md), [english-base](../memory/english-base.md) and [the scaling plan](2026-12-24-vsr-scaling-plan.md).
 
-**Owner correction, later on 2026-12-28:** the dataset-release goal and the House floor lead are withdrawn. The paper and docs will list which datasets were used; no redistributable corpus or reconstruction package is planned. GRID is now training data for the controlled model loop, not only a pipeline check. Performance measurement spikes run before the quality spikes. See [the GRID modality and ranking note](2026-12-28-grid-modalities-and-training-rank.md).
+**Owner correction, later on 2026-12-28:** the dataset-release goal is withdrawn. The paper and docs will list which datasets were used; no redistributable corpus or reconstruction package is planned. GRID is now training data for the controlled model loop rather than only a pipeline check. Performance measurement spikes run before the quality spikes. After re-reading House Rule V, the House floor is back as a training-only candidate: no media redistribution, no public examples, no advertising or political use, and no training before the clip-level CREC alignment gate passes. See [the GRID modality and ranking note](2026-12-28-grid-modalities-and-training-rank.md).
 
 ## Executive summary
 
@@ -14,7 +14,7 @@ The answers, after verifying the model and dataset landscape directly:
 
 1. **Permissive weights: one init lead found, and it needs a spike.** Every published lip-reading *recognizer* we could verify carries a non-commercial chain, including several that wear an Apache-2.0 tag. But `enactic/japanese-avhubert-*` is Apache-2.0, pretrained from scratch on ~2,250h of Japanese AV data, and is the only permissive self-supervised visual encoder we found. It is a candidate init, not a plan, because it is Japanese and audio-visual. Spike S9 tests it.
 2. **Better quality beyond English: not by reusing anyone else's checkpoint.** The best Spanish, French and Italian models (MultiVSR, ViSpeR, Yeo et al.) are all non-commercial. The gap is hours, not architecture.
-3. **Permissive data for commercial use is still the bottleneck.** No permissively licensed open-vocabulary lip-reading corpus exists for any language we target. The dataset-release goal is closed, so the project will document and attribute training data rather than redistribute it. GRID becomes the controlled training bed because it is synchronized, aligned and legally usable, while open-vocabulary scale still has to come from accepted real video, consented capture and synthetic data.
+3. **Permissive data for commercial use is still the bottleneck.** No permissively licensed open-vocabulary lip-reading corpus exists for any language we target. The dataset-release goal is closed, so the project will document and attribute training data rather than redistribute it. GRID becomes the controlled training bed because it is synchronized, aligned and legally usable. Open-vocabulary scale still has to come from accepted real video, consented capture, synthetic data, and possibly the House floor if its alignment and use-rights gates pass.
 
 ## Part 1 — Verified model licences
 
@@ -148,25 +148,25 @@ The 3.5 card names its silent sources. We checked each one:
 | GRID, Lombard GRID, AMI, DeepLips | CC BY 4.0 | Small or difficult scale | Manual | Accepted; GRID is controlled training data |
 | Consented self-recording | User-owned | Unbounded | Exact by construction | **The only route that removes every caveat at once** |
 
-### Public-domain video by statute after the House closure
+### Public-domain video by statute
 
-Everything above rests on somebody asserting a licence. The second research pass found a category where nobody asserts anything, because the licence is statutory: **parliamentary and government video, where the video and a verbatim human transcript both exist.** This is a different risk profile from every other row in the table. With the House lead closed, it is a set of candidates whose usable hours are still unmeasured.
+Everything above rests on somebody asserting a licence. The second research pass found a category where nobody asserts anything, because the licence is statutory: **parliamentary and government video, where the video and a verbatim human transcript both exist.** This is a different risk profile from every other row in the table. The House floor is again in this class as a training-only candidate; the rest are candidates whose usable hours are still unmeasured.
 
 | Source | Licence basis | Language | Scale | Transcripts | Verdict |
 |---|---|---|---|---|---|
-| **US House of Representatives floor** ([live.house.gov](https://live.house.gov/), Office of the Clerk) | **Public domain by 17 U.S.C. 105**, not uploader-asserted. Verified on the [GPO policies page](https://www.govinfo.gov/about/policies): "Copyright protection under this title is not available for any work of the United States Government". C-SPAN's own copyright page makes the same distinction for the chamber floor feeds it carries | English | **~5,000-10,000h estimated**, 2017-present, one full-floor recording per session day | **Human verbatim** via GovInfo CREC, per-speaker `bioguideId` and party in MODS, split by agenda item | **Closed by owner direction, 2026-12-28** |
-| US House floor, caption side | same public-domain footage | English | same | HouseLive WebVTT, labelled "Text compiled from unreviewed Closed Captions", every speaker `UNIDENTIFIED SPEAKER` | Closed with the source |
+| **US House of Representatives floor** ([live.house.gov](https://live.house.gov/), Office of the Clerk) | **Public domain by 17 U.S.C. 105**, not uploader-asserted. Verified on the [GPO policies page](https://www.govinfo.gov/about/policies): "Copyright protection under this title is not available for any work of the United States Government". House Rule V clause 2(c) bars partisan campaign use, commercial-advertising use and commercially sponsored broadcast outside bona fide news or public-affairs programming; it does not name machine-learning training or trained weights | English | **~5,000-10,000h estimated**, 2017-present, one full-floor recording per session day | **Human verbatim** via GovInfo CREC, per-speaker `bioguideId` and party in MODS, split by agenda item | **Candidate, training-only measurement** |
+| US House floor, caption side | same public-domain footage | English | same | HouseLive WebVTT, labelled "Text compiled from unreviewed Closed Captions", every speaker `UNIDENTIFIED SPEAKER` | Measurement aid only, never labels or a release artifact |
 | [DVIDS](https://www.dvidshub.net/about/copyright) (US DoD visual information) | Public domain, US Government works. Site states "Commercial Use Authorized" and "All media on the site is produced by U.S. DoD or Federal Agency and is in the public domain unless other copyright status is indicated" | English + some Spanish | 1.8M+ assets total; video subset unenumerated, so **no verified hour figure**. Expect hundreds to thousands of interview/briefing hours | Timed SRT and WebVTT via `closed_caption_urls`, `has_captions=1` filter | **Accepted as a candidate**, per-asset credit check required |
 | Congreso de los Diputados (Spain) | Bespoke reuse notice: no alteration, no distortion, cite the source, state the last update date. **Not CC BY**, and clause (a) reads as a de-facto no-derivatives condition | Spanish | Thousands of hours of podium speech, per-intervention MP4 plus per-sitting HLS | Human, near-verbatim Diario de Sesiones per sitting; open-data records carry a direct MP4 URL and start/end clock times per intervention | Candidate, condition-sensitive |
 | Alþingi (Iceland) | Statutory: Icelandic Copyright Act 73/1972 Art. 22 permits reproduction of debates in public assemblies, extended by Art. 46(3) to film. **But** the producer's neighbouring right in Art. 46(1) is a separate 50-year right, so this is a legal judgement, not a granted licence | Icelandic | ~1,000-3,000h, mostly fixed-camera podium | Human verbatim per speech with exact ISO start/end times, via a documented XML service | Candidate, legal judgement |
 | Câmara dos Deputados (Brazil) | Official terms: portal content is public domain and freely reproducible with attribution to "Câmara dos Deputados". **No NC clause, no AI clause** | Portuguese | Several thousand hours estimated, no published total | Human, per-speech full text with start clock time via Open Data API v2 | Candidate, but the clean host is robots-blocked and the video path is YouTube |
 | Senado de España | CC BY 4.0 **plus** a no-alteration-of-content-and-metadata clause that contradicts the derivative-works sentence, and the statement covers the open-data subportal rather than the video player | Spanish | Unmeasured | Human Diario-style text per session | Candidate, video reuse unconfirmed |
 
-**Why this class still matters after the House closure.** The strongest member of the class is withdrawn, but the class itself is not. DVIDS and several government or parliamentary sources still offer video whose status does not depend on an uploader's claim, sometimes with human transcripts. Their value is source-specific: timed-caption coverage, talking-head yield, speaker diversity and redistribution or editing conditions all have to be measured per row. None of them is accepted just because the House lead once looked large.
+**Why this class still matters.** DVIDS, the House floor and several government or parliamentary sources offer video whose status does not depend on an uploader's claim, sometimes with human transcripts. Their value is source-specific: timed-caption coverage, talking-head yield, speaker diversity and redistribution or editing conditions all have to be measured per row. The House row has the largest English upside and the narrowest product fit. Its clip-level alignment is unproven, and its use-rights reading still has to be recorded honestly. None of these rows is accepted just because the statutory basis is strong.
 
-**Two traps, recorded so nobody walks into them.** C-SPAN's floor feed is public domain, but C-SPAN's *general* policy is not: committee hearings are not public domain, downloading is forbidden, and segments return 403. That trap is now historical because the House lead is closed. The live one is the UK's Parliament video licence effective 2026-04-01, which explicitly bans training AI on the footage. Licence terms in this class are moving and must be re-read, not cached.
+**Two traps, recorded so nobody walks into them.** C-SPAN's floor feed is public domain, but C-SPAN's *general* policy is not: committee hearings are not public domain, downloading is forbidden, and segments return 403. House work must use `live.house.gov` and GovInfo, never the general C-SPAN archive. The other live trap is the UK's Parliament video licence effective 2026-04-01, which explicitly bans training AI on the footage. Licence terms in this class are moving and must be re-read, not cached.
 
-**The arithmetic after the owner correction:** the scaling plan still needs roughly 400h of labeled English to leave the memorisation regime, and the measured YouTube-Commons ceiling is around 200h. The House floor no longer fills that gap because the lead is withdrawn. The remaining path is narrower: measure DVIDS and the accepted government or broadcaster sources, keep the YouTube harvest as supplementary rather than primary, stand up consented silent recording, and use GRID as the controlled training bed. GRID cannot supply open-vocabulary scale, but it is the fastest way to measure architecture, modality and training-performance choices.
+**The arithmetic after the owner correction:** the scaling plan still needs roughly 400h of labeled English to leave the memorisation regime, and the measured YouTube-Commons ceiling is around 200h. The House floor could fill that gap if alignment passes, but it is not counted as accepted scale yet. The path is: finish the House alignment measurement, measure DVIDS and the accepted government or broadcaster sources, keep the YouTube harvest as supplementary rather than primary, stand up consented silent recording, and use GRID as the controlled training bed. GRID cannot supply open-vocabulary scale, but it is the fastest way to measure architecture, modality and training-performance choices.
 
 ## Part 3 — Adversarial review
 
@@ -180,7 +180,7 @@ If no permissive corpus exists and none can be collected at 400h, then a permiss
 
 YouTube-Commons, PeerTube, and the Internet Archive permissive uploads all rest on the uploader's own claim. A Creative Commons mark on a YouTube video is not verified by anyone, and the archive's permissive-upload row already says "YouTube-rip reuploads under CC0 are common". If a substantial fraction of the training data is mislabelled, the shipped Apache-2.0 weights are not clean either, and the attribution CSV does not fix that. **This is the strongest argument for consented recording over harvesting, and it does not depend on any modelling result.**
 
-*Updated after the House closure: this argument still has only a partial answer.* Public-domain-by-statute video does not depend on an uploader's claim, and DVIDS carries that basis. The House floor is closed, so there is no current large statutory English source to move the bulk of the hours onto. What survives is narrower and sharper: **for the sources we already have, the uploader-assertion risk is real and unmeasured. Statutory candidates deserve measurement, consented recording remains the cleanest source, and adding unmeasured harvest volume is not a plan.**
+*Updated after the House reclassification: this argument still has only a partial answer.* Public-domain-by-statute video does not depend on an uploader's claim. The House floor carries that basis and is now a training-only candidate, but it is not accepted scale until clip-level alignment and the use-rights reading are settled. DVIDS carries the same statutory strength with an explicit commercial-use statement, while its talking-head hours are unmeasured. What survives is narrower and sharper: **for the sources we already have, the uploader-assertion risk is real and unmeasured. Statutory candidates deserve measurement, consented recording remains the cleanest source, and adding unmeasured harvest volume is not a plan.**
 
 ### C. "Phonemes may not transfer the way the plan assumes"
 
@@ -198,17 +198,17 @@ Training crops come from MediaPipe, the device uses Apple Vision, and the measur
 
 The app reads silently mouthed speech. Every accepted source is audible talking-head video. The published gap between audible and silent domains is large, and SilentWhisper's own numbers show it: same model, 4.22% faint-whisper versus 38.79% silent. Adding audible hours may improve a benchmark that does not measure the product. **The spike that settles it: score the app's current English model on silent clips versus audible clips from the same speaker, and put the delta in the ledger.** If the delta is large, the data plan should be re-pointed at silent recording before any more audible harvesting.
 
-### G. Closed: "The House floor lead may be a licence mirage"
+### G. "The House floor lead may still fail"
 
-Public domain by statute is stronger than an uploader's claim, but it is not the same as a licence we hold. Three ways this could fail, and each needs a check before we build a pipeline on it.
+Public domain by statute is stronger than an uploader's claim, and House Rule V is narrower than the first closure assumed. That still does not make the source safe or useful. Three ways this could fail, and each needs a check before we build a training pipeline on it.
 
-The first is scope. 17 U.S.C. 105 covers "work prepared by an officer or employee of the United States Government as part of the person's official duties". The House floor recording is made by the Clerk's recording studio, so the video is government work. But the *people on camera* are not government employees, and their likenesses and their speeches are not government works. Public domain in the recording does not mean public domain in the faces or the words.
+The first is scope. 17 U.S.C. 105 covers "work prepared by an officer or employee of the United States Government as part of the person's official duties". The House floor recording is made by the Clerk's recording studio, so the recording has a strong public-domain basis. That does not by itself settle every embedded speech or likeness right for the people on camera. Internal training use is a narrower use than redistribution, but the distinction has to be recorded rather than waved through.
 
 The second is the transcript join. CREC is a document. The House floor video is a recording of proceedings, including things CREC does not contain: votes, procedural interruptions, and the noise of the chamber. If we align CREC text to video naively, we will fabricate speech that was never said, and we will train a lip reader on mismatched pairs. This is the most likely way the House lead produces a broken dataset.
 
 The third is the domain. A rostrum speaker at a fixed camera, delivering prepared remarks about legislation, in a formal register, is a narrow slice of speech. Our target is dictation at a desk.
 
-S10 measured part of this before closure: four session-days, caption offsets, face yield and CREC residual error. The clip-level alignment gate remained unpassed. The owner then closed the lead because the licence question recurred at every use and redistribution step. No further House floor spike runs.
+Owner direction after re-reading Rule V: the source may be measured and may later feed training if the alignment gate passes. It may not be redistributed, used as public examples or evaluation assets, or used in political or advertising contexts. S10 measured part of the question: four session-days, caption offsets, face yield and CREC residual error. The clip-level alignment gate remains unpassed and is the next House task.
 
 ### H. "A permissive init would let us skip the data problem, which is exactly why we should distrust it"
 
@@ -257,7 +257,7 @@ The eval layer is strong. The layers before it are not.
 
 ## Part 5 — Spikes
 
-Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. The current order is **P1, P2, P3, S1, S9, S2, S8, S5, S4, S6, S7, S3**. Performance comes first because every later quality comparison depends on what a training run costs and because the tiny-tts measurements are mechanisms to test here, not results to import. S10 is closed and remains only as a recorded measurement.
+Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. The current order is **P1, P2, P3, S10, S1, S9, S2, S8, S5, S4, S6, S7, S3**. Performance comes first because every later quality comparison depends on what a training run costs and because the tiny-tts measurements are mechanisms to test here, not results to import. S10 follows because it is cheap and decides whether the largest English statutory source can be used at all.
 
 ### P1: Steady-state GRID training baseline (performance; unblocks every training spike)
 
@@ -355,18 +355,19 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Gate:** a source is worth scaling only if its measured yield beats the YouTube-Commons rate.
 - **Register:** each source needs its row updated from the estimate to a measured figure.
 
-### S10: Closed measurement: House floor yield and alignment (no further work)
+### S10: Measure House floor training-only yield and alignment
 
-This is the original spike definition kept for context. Do not execute the remaining steps; the owner closed the lead.
+Reopened by owner direction after re-reading House Rule V. This spike measures whether the source can become internal training input. It does not create a dataset-release artifact.
 
-- **Question:** how much usable, alignable, frontally-visible speech does one House session-day actually yield, and can CREC text be aligned to it correctly?
-- **Cost:** one bounded harvest of ten session-days plus a hand-aligned sample. No GPU.
-- **Metrics:** `data_yield` (accepted hours per session-day), `label_quality` on the hand-aligned sample (CREC-to-video alignment error), `speaker_diversity`, and the fraction of frames with a usable frontal face.
-- **Gate:** this spike has to answer adversarial point G before any pipeline is built. Specifically: if the hand-aligned CREC span error is large enough to mispair speech and video, the source is rejected regardless of its hour count, because a lip reader trained on mismatched pairs is worse than one trained on nothing.
-- **Register:** the House floor row is closed by owner direction. DVIDS, Congreso, Alþingi, Câmara and Senado remain separate candidates and are not decided by this spike.
+- **Question:** how much usable, alignable, visibly speaking speech does one House session-day actually yield, and can CREC text be aligned to it correctly at clip granularity?
+- **Cost:** finish the bounded measurement already started, then extend only if the clip-level gate passes. No GPU.
+- **Use boundary:** measurement and possible internal training only. Do not redistribute source video, audio, frames, crops, aligned clips or reconstruction manifests. Do not use the coverage in a partisan campaign, commercial advertisement or commercially sponsored broadcast. Do not use House clips as public examples or evaluation assets. The Clerk clarification draft asks whether machine-learning training and downstream weight distribution fit Rule V.
+- **Metrics:** `data_yield` (accepted hours per session-day), `label_quality` on the hand-aligned sample (CREC-to-video alignment error), `speaker_diversity`, and the fraction of frames with one usable face.
+- **Gate:** this spike has to answer adversarial point G before any training use. Specifically: if the hand-aligned CREC span error is large enough to mispair speech and video, the source is rejected regardless of its hour count, because a lip reader trained on mismatched pairs is worse than one trained on nothing.
+- **Register:** the House floor row is a training-only candidate. DVIDS, Congreso, Alþingi, Câmara and Senado remain separate candidates and are not decided by this spike.
 - **Trap to avoid:** use `live.house.gov` and GovInfo CREC. C-SPAN's general policy is not public domain, forbids downloading, and returns 403 on segments.
 
-### S10 results (measured 2026-12-28; lead closed later the same day)
+### S10 results (measured 2026-12-28; alignment still open)
 
 The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
 `house_spike.py` and `ops/s10_house_spike.sh`, with 27 unit tests in
@@ -393,7 +394,7 @@ The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
 
 6. **A window can be entirely silent procedure.** 2026-12-03's original window at 3600 s was a vote overlay with no speech and silent audio. The driver now picks the densest captioned 5-minute stretch instead of one-third into the session, and windows with no captioned speech are reported as unusable rather than as zero measurements.
 
-**What the spike did not settle:** whether CREC text pairs to the correct video span at clip granularity. The residual median of ~2 s is larger than a comfortable clip window, so the alignment gate (adversarial point G) was not passed. That question stays open in the measurement record because the owner closed the source before the hand-aligned clip check.
+**What the spike did not settle:** whether CREC text pairs to the correct video span at clip granularity. The residual median of ~2 s is larger than a comfortable clip window, so the alignment gate (adversarial point G) was not passed. That is the remaining S10 step. Until it passes, House data may be measured but may not enter training.
 
 ## Part 6 — What we are explicitly not doing
 
@@ -404,7 +405,7 @@ The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
 - **Not relaxing the shipping gate's manual-reference rule to make it run.** An empty gate is a finding, not an inconvenience.
 - **Not treating Visema-1 as a permissive init.** Its weights' training data is undisclosed and its own card says not for commercial deployment. Revisit if Visema-1.5 publishes the corpus and it turns out clean.
 - **Not using the NC variants in the `enactic` family.** `japanese-avhubert-large_noise_pt` and `avista-large-plus-v2` are CC BY-NC 4.0 and are excluded even though their siblings are Apache-2.0.
-- **Not pursuing the House floor.** The owner closed the lead on 2026-12-28 after repeated licence risk. The S10 measurements stay in the record, but no further harvest, alignment or training work uses the source.
+- **Not redistributing House floor media or using it as public examples.** The owner reclassified the source as a training-only candidate on 2026-12-28. Measurement can finish, but no House video, audio, crop, aligned clip or reconstruction manifest is released, and training waits on the clip-level alignment gate.
 - **Not releasing a dataset.** The owner closed the ZONOS3-style partition and reconstruction-package goal on 2026-12-28. Docs and the paper list datasets used, with attribution and provenance, but no media corpus or reconstruction package is shipped.
 - **Not assuming a permissive corpus licence covers the faces in it.** Public domain in the recording is not public domain in the likeness or the speech of the people on camera. That distinction is recorded per source in the register, not waved through.
 

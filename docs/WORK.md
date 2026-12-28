@@ -21,11 +21,12 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 | Issue | What | Status |
 |---|---|---|
 | #10 | Measure Casa Rosada yield and pick its teacher (S3) | not started |
+| #9 | Measure House floor training-only yield and CREC alignment (S10) | reopened, after performance spikes |
 | #3 | Data wanted: openly licensed video | open, standing call |
 | #1 | YouTube acceptability | open, supplementary not primary |
 | #16 | GRID modality preprocessing and training-view manifests | done, issue closed |
 
-The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. The House floor lead is closed. GRID is the controlled training bed for architecture, modality and performance work, while open-vocabulary scale still has to come from accepted real video, consented capture and synthetic data.
+The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. GRID is the controlled training bed for architecture, modality and performance work. Open-vocabulary scale still has to come from accepted real video, consented capture, synthetic data, and possibly the House floor if its alignment and use-rights gates pass.
 
 ### Model
 
