@@ -51,7 +51,7 @@ flowchart TB
         M1[YouTube-Commons<br/>index of CC BY videos]
         M2[Internet Archive<br/>gov.* public domain]
         M3[VOA / Casa Rosada<br/>Palazzo Chigi / EC]
-        M4[GRID / AMI<br/>bootstrap only]
+        M4[GRID / AMI<br/>controlled training]
     end
     subgraph CLEAN["2. Cleaning — crop the mouth, check the truth"]
         direction LR
@@ -147,8 +147,7 @@ Sources are not interchangeable. A corpus is worth its licence, its hours and it
 
 ```mermaid
 flowchart TB
-    subgraph STAT["Statutory public domain — the new lead, strongest licence"]
-        S1[US House floor<br/>17 USC 105, live.house.gov<br/>human verbatim CREC<br/>est. 5k-10k h, NOT measured]
+    subgraph STAT["Statutory public domain candidates"]
         S2[DVIDS US DoD<br/>public domain<br/>commercial use authorised<br/>timed SRT and WebVTT]
         S3[Congreso, Althingi,<br/>Camara, Senado<br/>candidates, per-source conditions]
     end
@@ -158,29 +157,29 @@ flowchart TB
         O3[VOA, Casa Rosada,<br/>Palazzo Chigi, EC<br/>public domain and CC BY<br/>hundreds of hours, pseudo-labels]
         O4[CCTV17 Migrante Justicia<br/>CC BY 3.0<br/>2.75 h, Parakeet pseudo-labels]
     end
-    subgraph BOOT["Bootstrap — a closed grammar, pipeline checks only"]
+    subgraph BOOT["Controlled training: closed grammar, not open-vocabulary evidence"]
         B1[GRID 51-word grammar<br/>CC BY 4.0, ~28 h<br/>never a quality claim]
         B2[Lombard GRID<br/>CC BY 4.0, ~4-5 h]
     end
     subgraph RESEARCH["Research-only — the yardstick, never a shipping input"]
         RE1[LRS3, LRS2,<br/>VoxCeleb2, AVSpeech,<br/>CMU-MOSEAS, mTEDx]
     end
-    S1 --> S10[spike S10:<br/>measure yield and<br/>CREC alignment error]
-    S2 --> S10
-    S10 --> TRAIN
-    S3 --> REG[per-source review<br/>before acceptance]
-    O1 --> TRAIN[training]
+    S2 --> REG[per-source review<br/>before acceptance]
+    S3 --> REG
+    REG --> TRAIN[training]
+    O1 --> TRAIN
     O2 --> TRAIN
     O3 --> TRAIN
     O4 --> TRAIN
+    B1 --> TRAIN
     B1 --> PIPE[pipeline, decode tiers,<br/>relative model comparison]
     B2 --> PIPE
     RE1 --> YARD[yardstick only:<br/>the app model scored<br/>on our clips, never a teacher]
 ```
 
-The finding that shapes the plan: **there is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips.** Accepted real video is bootstrap-scale. That is why the plan is a data-collection plan, not a modelling plan.
+The finding that shapes the plan: **there is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips.** Accepted open-vocabulary real video is still far below the training need. GRID is controlled training data, not open-vocabulary evidence. That is why the plan is still a data-collection plan, with GRID used to measure model and training choices cheaply.
 
-The second research pass changed what that plan should collect. Public-domain-by-statute video does not depend on an uploader's claim, and the US House floor and DVIDS both carry that basis with human transcripts attached. It is not uploader-asserted, and the pseudo-label teacher stops being load-bearing for those sources. But the hours are estimates, and the transcript-to-video alignment is unmeasured, so these stay candidates until spike S10 scores them.
+The House floor lead is closed by owner direction after repeated licence risk. DVIDS remains a separate statutory candidate with commercial use authorised, but its talking-head hours and transcript alignment are unmeasured. The dataset-release goal is also closed: sources are documented and attributed in the register, model cards and paper, and no media corpus or reconstruction package is shipped.
 
 ## Training: what is trained and what is not
 

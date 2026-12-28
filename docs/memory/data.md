@@ -8,9 +8,9 @@ Any licence that lets our weights ship under MIT or Apache-2.0 is fine, with or 
 
 ## Sources
 
-There is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips. We build the data ourselves: CC-licensed YouTube video located through YouTube-Commons, Internet Archive items, government and public broadcaster material accepted in the register, and GRID and similar corpora for pipeline checks only.
+There is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips. We build the data ourselves: CC-licensed YouTube video located through YouTube-Commons, Internet Archive items, government and public broadcaster material accepted in the register, and GRID and similar corpora for controlled training and pipeline checks.
 
-YouTube-Commons supplies transcripts and provenance, with no video and no timestamps. Random rows are mostly not talking heads, so filter candidates before downloading. A detected face does not show that the visible person is the one speaking.
+YouTube-Commons supplies transcripts and provenance, with no video and no timestamps. Random rows are mostly not talking heads, so filter candidates before downloading. A detected face does not show that the visible person is the one speaking. GRID is accepted training data for controlled model work and may be part of a training mixture with attribution, but it is too small and closed-vocabulary to supply open-vocabulary scale. No dataset release is planned: sources are documented in the register, model cards and paper rather than redistributed.
 
 ## English on hand
 

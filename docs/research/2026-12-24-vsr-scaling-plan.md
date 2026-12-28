@@ -58,7 +58,7 @@ The auto_avsr paper's own scaling experiment is the most relevant precedent for 
 
 ### 1d. What GRID-scale corpora can and cannot show
 
-GRID (CC BY 4.0, ~28 h, 34 speakers, 1,000 fixed sentences, ~51-word grammar) and Lombard GRID are accepted bootstrap data. They can validate the crop pipeline, the ONNX export, decode tiers and relative model comparisons, and `vsr-eval-grid` already does this. They cannot inform open-vocabulary scaling: the grammar is closed, the vocabulary is tiny, and every published result on GRID-style data is a factor of ~10-50 WER better than the same architecture gets on LRS3 open vocabulary. No GRID result should be quoted as evidence about YouTube-style data, and the shipping-permissive suite correctly excludes bootstrap-only sources.
+GRID (CC BY 4.0, ~28 h, 34 speakers, 1,000 fixed sentences, ~51-word grammar) and Lombard GRID are accepted controlled-training data. They can validate the crop pipeline, the ONNX export, decode tiers, modality arms and relative model comparisons, and `vsr-eval-grid` already does this. They cannot inform open-vocabulary scaling: the grammar is closed, the vocabulary is tiny, and every published result on GRID-style data is a factor of ~10-50 WER better than the same architecture gets on LRS3 open vocabulary. No GRID result should be quoted as evidence about YouTube-style data. Updated 2026-12-28: GRID may be part of a shipping model's training mixture with attribution, but it cannot be the sole training set, and the shipping-permissive suite still excludes closed-grammar sources.
 
 ## 2. Recommended training path, ranked
 

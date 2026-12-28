@@ -20,30 +20,31 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 
 | Issue | What | Status |
 |---|---|---|
-| #9 | Measure US House floor yield and CREC-to-video alignment (S10) | not started — highest leverage |
-| #10 | Measure Casa Rosada yield and pick its teacher (S11) | not started |
+| #10 | Measure Casa Rosada yield and pick its teacher (S3) | not started |
 | #3 | Data wanted: openly licensed video | open, standing call |
-| #1 | YouTube acceptability | open, now "supplementary not primary" |
+| #1 | YouTube acceptability | open, supplementary not primary |
+| #16 | GRID modality preprocessing and training-view manifests | done, issue closed |
 
-The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. The House floor is the lead that could, and its licence is statutory rather than asserted.
+The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. The House floor lead is closed. GRID is the controlled training bed for architecture, modality and performance work, while open-vocabulary scale still has to come from accepted real video, consented capture and synthetic data.
 
 ### Model
 
 | Issue | What | Status |
 |---|---|---|
-| #12 | Cross-domain exploration: 2×2 init×output matrix, ASR auxiliary, raw-frame arm | not started |
+| #15 | Performance-first spikes: steady-state baseline, fused AdamW, activation checkpointing | next |
+| #12 | Cross-domain exploration: 2×2 init×output matrix, ASR auxiliary | not started |
 | #2 | Roadmap to a model that reads lips | open |
 | #4 | Runtime portability across stacks | in progress, separate thread |
 
-Scope deliberately extends beyond the lip-reading literature: AVTSE (Falcon's domain), ASR as an auxiliary task, and a raw-frame arm that removes the crop gap by construction.
+Scope deliberately extends beyond the lip-reading literature: AVTSE (Falcon's domain) and ASR as an auxiliary task. The raw-frame arm is parked because the evidence does not justify it before crop-path unification.
 
 ### Synthetic data
 
 | Issue | What | Status |
 |---|---|---|
-| #11 | MuseTalk pipeline and a separate synthetic partition | not started |
+| #11 | MuseTalk pipeline and an internal synthetic training partition | not started |
 
-The synthetic partition ships separately with its own provenance, so downstream users can drop it without affecting real-data partitions.
+Synthetic data is training input only. Its provenance is documented in the register and in model cards, but no separate dataset partition is released.
 
 ### Evaluation and risk
 
@@ -52,12 +53,6 @@ The synthetic partition ships separately with its own provenance, so downstream 
 | #13 | Close observability gaps, add memorisation check, populate the shipping gate | not started |
 
 `shipping-permissive-v1` has never run: 0 eligible clips, 0 eligible speakers. It is the only suite whose verdict can gate a release.
-
-### Dataset release
-
-| Issue | What | Status |
-|---|---|---|
-| #14 | ZONOS3-style partitions, `sources.csv`, reconstruction package | not started |
 
 ### Automation
 
@@ -83,7 +78,7 @@ Licence terms in this space move (UK Parliament banned AI training effective 202
 
 ## Milestone
 
-**v0.2 — Permissive English model** (due 2027-03-31): ship an Apache/MIT English lip-reading model trained on public-domain plus synthetic data, with a ZONOS3-style dataset release, replacing the research-only auto_avsr chain.
+**v0.2: Permissive English model** (due 2027-03-31): ship an Apache/MIT English lip-reading model trained on accepted data, replacing the research-only auto_avsr chain. The model card and paper list the datasets used with provenance and attribution. No media dataset or reconstruction package is released.
 
 **Release coupling.** When this milestone lands, `espetro/comilla` issue #120 executes: the app's `Resources/English.json` points at the permissive model, the auto_avsr download is deleted, and `docs/models.md` is updated. The two repositories are linked at release, not before.
 

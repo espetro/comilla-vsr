@@ -16,7 +16,7 @@ Used in the published checkpoints:
 
 The video itself is downloaded from YouTube, which has its own terms of service. Whether this route is acceptable is an open question ([issue 1](https://github.com/espetro/comilla-vsr/issues/1)). Each model ships an `ATTRIBUTION.csv` with every source video. A Creative Commons mark is the uploader's claim and nothing verifies it.
 
-Used only to compare training setups, never in the language checkpoints: [GRID](https://zenodo.org/records/3625687) (CC BY 4.0, Cooke et al. 2006).
+Used for controlled training and training-setup comparison, not in the published language checkpoints: [GRID](https://zenodo.org/records/3625687) (CC BY 4.0, Cooke et al. 2006). It may enter a future training mixture only with attribution; it cannot be the sole training set because its grammar is closed.
 
 Accepted in the register and not yet used in a published model:
 

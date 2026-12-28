@@ -1,5 +1,8 @@
 # Open-weights licensing landscape: how the field actually ships models
 
+
+**Addendum, later on 2026-12-28:** the owner withdrew the dataset-release goal. The ZONOS3 analysis below remains useful background on how other projects document licence partitions, but it is no longer a template this project intends to implement. ComillaVSR will list training datasets in the docs, model cards and paper with provenance and attribution; it will not ship a media corpus or reconstruction package.
+
 2026-12-28. A survey of what permissively licensed AI models actually do about their training data, across speech/audio, image/video/multimodal, and text/code. Written to be shared with other projects. Everything below is quoted or paraphrased from a named primary source retrieved on this date. Code licence, weights licence and training-data licence are three different things throughout; conflating them is the mistake this document exists to prevent.
 
 ## The short answer
