@@ -8,6 +8,8 @@ The dataset-release goal is closed. The docs and paper will list which datasets 
 
 The House floor is a training-only candidate. The S10 measurement may finish its clip-level alignment check, but House media is never redistributed or used as a public example, and no House clip enters training unless the alignment gate passes.
 
+Licence update, 2026-12-29: Casa Rosada no longer counts as accepted training data because its YouTube video licence scope is unproven. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material remain usable only under their per-item or per-file conditions. DVIDS is the next English statutory measurement because its commercial-use language is favorable, subject to per-asset screening, the non-endorsement disclaimer and caption confirmation. See [the licence-resolution note](2026-12-29-licence-resolution.md).
+
 GRID is accepted training data under the CC BY 4.0 reading already recorded in [the provenance register](../provenance-register.md). Attribution must travel with weights trained on it. This does not make GRID sufficient for a shipping-quality open-vocabulary model. It makes GRID the controlled training bed for architecture, modality and performance work.
 
 ## What GRID actually contains
@@ -73,9 +75,9 @@ A single ranking would be false precision because the sources do different jobs.
 | 3 | Existing English YouTube-Commons harvest | Open-vocabulary English training on real talking heads | Largest validated English open-vocabulary data currently on hand | YouTube acceptability unresolved, caption noise, measured ceiling below the roughly 400-hour need |
 | 4 | Consented silent recording pilot | Product-domain training and evaluation | Only source that directly covers silent mouthing with clean consent | No scale yet |
 | 5 | AMI Meeting Corpus | Natural English conversational video with manual transcripts | CC BY 4.0 and multi-party speech | Low-resolution faces, speaking-face filtering needed, effective hours unmeasured |
-| 6 | VOA, Casa Rosada, Italian government, European Commission | Non-English or multilingual scale after filtering | Large accepted or public-domain source families | Pseudo-labels, speaking-face ambiguity, limited value for the English base model |
-| 7 | DVIDS | Candidate English statutory source | Public domain with timed captions and commercial use stated | Talking-head hours and speaking-face yield unmeasured |
-| 8 | Congreso, Senado, Alþingi, Câmara | Candidate parliamentary sources outside English | Large podium-video archives with human or near-verbatim transcripts | Wrong languages for the English base model, per-source legal or access caveats, yield and transcript pairing unmeasured |
+| 6 | DVIDS | Candidate English statutory source | Generally uncopyrightable US Government visual information, commercial use expressly authorised, timed captions exposed by the API | Per-asset third-party screening, non-endorsement disclaimer, caption licence ambiguity, talking-head hours unmeasured |
+| 7 | VOA, Italian government, European Commission | Non-English or multilingual scale after filtering | Public-domain or CC BY source families with clear but conditional licence bases | Per-item or per-file filtering, pseudo-labels, speaking-face ambiguity, limited value for the English base model |
+| 8 | Casa Rosada, Congreso, Senado, Alþingi, Câmara | Written-clarification parliamentary and government leads outside English | Large podium-video or press-conference archives with human or near-verbatim transcripts | Video licence scope or lawful bulk access unresolved, wrong languages for the English base model, yield and transcript pairing unmeasured |
 
 GRID ranks first for the immediate training loop because it is the only source that is synchronized, aligned, legally usable, prepared and small enough to iterate on. It does not outrank open-vocabulary sources for shipping quality, because it cannot measure or teach open-vocabulary lip reading. The House floor ranks second as upside, not as accepted scale: it becomes real training data only after the alignment and use-rights gates are settled.
 

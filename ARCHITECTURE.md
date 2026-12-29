@@ -147,14 +147,14 @@ Sources are not interchangeable. A corpus is worth its licence, its hours and it
 
 ```mermaid
 flowchart TB
-    subgraph STAT["Statutory public domain candidates"]
-        S2[DVIDS US DoD<br/>public domain<br/>commercial use authorised<br/>timed SRT and WebVTT]
-        S3[Congreso, Althingi,<br/>Camara, Senado<br/>candidates, per-source conditions]
+    subgraph STAT["Government and parliamentary candidates"]
+        S2[DVIDS US DoD<br/>generally uncopyrightable<br/>commercial use authorised<br/>per-asset and caption controls]
+        S3[Casa Rosada, Congreso, Althingi,<br/>Camara video, Senado video<br/>written clarification or lawful access needed]
     end
     subgraph OPEN["Open vocabulary — the only kind that teaches a real model"]
         O1[YouTube-Commons<br/>CC BY 4.0<br/>index only, video from YouTube]
         O2[Internet Archive gov.*<br/>public domain<br/>~816 items, ASR captions]
-        O3[VOA, Casa Rosada,<br/>Palazzo Chigi, EC<br/>public domain and CC BY<br/>hundreds of hours, pseudo-labels]
+        O3[VOA, Palazzo Chigi, EC<br/>conditional public domain and CC BY<br/>hundreds of hours, pseudo-labels]
         O4[CCTV17 Migrante Justicia<br/>CC BY 3.0<br/>2.75 h, Parakeet pseudo-labels]
     end
     subgraph BOOT["Controlled training: closed grammar, not open-vocabulary evidence"]
@@ -179,7 +179,7 @@ flowchart TB
 
 The finding that shapes the plan: **there is no permissively licensed open-vocabulary lip-reading corpus for English or Spanish, and no permissive checkpoint or teacher that reads lips.** Accepted open-vocabulary real video is still far below the training need. GRID is controlled training data, not open-vocabulary evidence. That is why the plan is still a data-collection plan, with GRID used to measure model and training choices cheaply.
 
-The House floor is a training-only candidate after the owner re-read House Rule V. It is not counted as accepted scale because clip-level CREC alignment is still unproven and because the use-rights reading must stay explicit. DVIDS remains a separate statutory candidate with commercial use authorised, but its talking-head hours and transcript alignment are unmeasured. Casa Rosada, Palazzo Chigi, the EC Audiovisual Service, Congreso, Alþingi, Câmara and Senado also remain active government or parliamentary rows under S3, each with its own measurement or access gate. The dataset-release goal is closed: sources are documented and attributed in the register, model cards and paper, and no media corpus or reconstruction package is shipped.
+The House floor is a training-only candidate after the owner re-read House Rule V. It is not counted as accepted scale because clip-level CREC alignment is still unproven and because the use-rights reading must stay explicit. DVIDS is the next English statutory measurement because commercial use is expressly authorised, subject to per-asset screening, the non-endorsement disclaimer and caption confirmation. Casa Rosada is downgraded to written-clarification required because the licence scope of its YouTube videos is unproven. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material are conditional sources. Congreso video, Senado video, Alþingi video and Câmara video need written clarification or a lawful access path before harvest. The dataset-release goal is closed: sources are documented and attributed in the register, model cards and paper, and no media corpus or reconstruction package is shipped.
 
 ## Training: what is trained and what is not
 

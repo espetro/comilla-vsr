@@ -1,6 +1,6 @@
 # Data
 
-Updated 2026-12-27. Licence status for every source is in [provenance-register.md](../provenance-register.md).
+Updated 2026-12-29. Licence status for every source is in [provenance-register.md](../provenance-register.md).
 
 ## Licences
 
@@ -18,7 +18,7 @@ The decision log records 772 labeled clips, 2.68 h, in the v4 tree. The manifest
 
 A separate CC BY YouTube harvest (`vsr-en` in the temp area) had 7,941 clips through the transcript check at 10:15 on 2026-12-27: 19.48 h passed, 5.78 h flagged, 2.15 h rejected (results in `vsr-en/out/work/stt_en.jsonl`). Another 1,902 clips were waiting to be checked at that point. The harvest was stopped at 17:35 the same day for the wind-down; it can be resumed by running `vsr-en/runner/deep_en_v4.py` with a new deadline. Clips cut after 16:00 may not be checked yet. Its first batch may overlap the v4 tree.
 
-The known YouTube lists cannot reach 400 h. The deeper pass had at most 116 h of caption windows left before the face and transcript checks, and the unused ranked candidates were estimated at about 60 h. Even at full yield that ends near 200 h, so new English sources are needed. The House floor is the largest unmeasured statutory candidate. DVIDS is another statutory candidate with explicit commercial-use language but unknown talking-head yield. Casa Rosada remains an accepted Spanish source at about 204 hours before filtering. Congreso, Senado, Alþingi and Câmara remain parliamentary candidates, each with legal, access or alignment caveats that S3 must measure or record as a blocker.
+The known YouTube lists cannot reach 400 h. The deeper pass had at most 116 h of caption windows left before the face and transcript checks, and the unused ranked candidates were estimated at about 60 h. Even at full yield that ends near 200 h, so new English sources are needed. The House floor is the largest unmeasured statutory candidate. DVIDS is the next English statutory measurement because commercial use is expressly authorised, subject to per-asset screening, the non-endorsement disclaimer and caption confirmation. Casa Rosada no longer counts as accepted training data because the YouTube video licence scope is unproven. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material remain conditional non-English or multilingual sources. Congreso video, Senado video, Alþingi video and Câmara video need written clarification or a lawful bulk-access path before harvest.
 
 ## Transcripts
 
