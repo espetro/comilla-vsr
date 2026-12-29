@@ -259,7 +259,7 @@ The eval layer is strong. The layers before it are not.
 
 ## Part 5 — Spikes
 
-Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. P1, P2 and P3 were measured on 2026-12-29. The remaining order is **S10, S1, S9, S2, S8, S5, S4, S6, S7, S3**. S10 is first because it is cheap and decides whether the largest English statutory source can be used at all.
+Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. P1, P2 and P3 were measured on 2026-12-29. S10's technical clip-alignment measurement is also done, subject to the legal acceptance boundary recorded there. The remaining order is **S1, S9, S2, S8, S5, S4, S6, S7, S3**.
 
 ### P1: Steady-state GRID training baseline (performance; unblocks every training spike)
 
@@ -373,7 +373,7 @@ Reopened by owner direction after re-reading House Rule V. This spike measures w
 - **Register:** the House floor row is a training-only candidate. DVIDS, Congreso, Alþingi, Câmara and Senado remain separate candidates and are not decided by this spike.
 - **Trap to avoid:** use `live.house.gov` and GovInfo CREC. C-SPAN's general policy is not public domain, forbids downloading, and returns 403 on segments.
 
-### S10 results (measured 2026-12-28; alignment still open)
+### S10 results (measured 2026-12-28 and 2026-12-29)
 
 The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
 `house_spike.py` and `ops/s10_house_spike.sh`, with 27 unit tests in
@@ -400,7 +400,7 @@ The spike was implemented in `tools/vsr_data/house_fetch.py`, `house_align.py`,
 
 6. **A window can be entirely silent procedure.** 2026-12-03's original window at 3600 s was a vote overlay with no speech and silent audio. The driver now picks the densest captioned 5-minute stretch instead of one-third into the session, and windows with no captioned speech are reported as unusable rather than as zero measurements.
 
-**What the spike did not settle:** whether CREC text pairs to the correct video span at clip granularity. The residual median of ~2 s is larger than a comfortable clip window, so the alignment gate (adversarial point G) was not passed. That is the remaining S10 step. Until it passes, House data may be measured but may not enter training.
+**Clip-level gate result, measured 2026-12-29:** the technical gate passes conditionally. `tools/vsr_data/house_clip_gate.py` cut 94 candidate spans from the four measured windows and accepted 60 of them, covering 764.6 of 1,197.5 sampled seconds (63.8%). Accepted spans had median caption-to-CREC coverage 0.944, median caption-to-ASR coverage 0.947 and median direct CREC-to-ASR coverage 0.883. After removing each window's systematic live-caption display lag, accepted interior spans had midpoint residual median 0.132 seconds, p90 0.383 seconds and maximum 0.489 seconds. Manual review of accepted and rejected rows plus frame montages found correct speech-video pairing in the accepted rows. Raw caption timestamps are still not a safe cutter: even on accepted spans their boundary error reached 1.761 seconds. Naive CREC interpolation also remains rejected because unspoken insertions and repeated procedural text can mispair by minutes. The passing recipe is therefore narrow: measured day-specific caption offset, triangular caption/CREC/ASR verification, compactness and coverage filters, and word-level aligned cutting. The full result is [2026-12-29-house-clip-alignment](2026-12-29-house-clip-alignment.md) with artifact `docs/research/artifacts/2026-12-29-house-clip-gate.json`. This technical pass does not accept the source: written clarification or an explicit owner risk decision is still required before any training use.
 
 ## Part 6 — What we are explicitly not doing
 

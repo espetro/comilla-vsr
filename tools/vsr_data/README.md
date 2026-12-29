@@ -250,6 +250,19 @@ Per item it reads `archive.org/metadata/<id>`, picks the smallest playable video
 
 Proof run 2026-12-24: 8 `gov.house.*`/House-hearing items, 8 clips of 13-15 s each, all `caption_kind: "auto"` (archive.org captions are ASR-generated; none of the sampled items had official captions).
 
+## US House floor S10 alignment measurement
+
+`house_fetch.py`, `house_align.py`, `house_spike.py` and `house_clip_gate.py` measure the House floor training-only candidate. The clip gate cuts no media. It groups the Clerk's caption cues into 5 to 14 second candidate spans, transcribes each harvested window with `transcribe-cli --timestamps word`, aligns the caption words into both GovInfo CREC and the observed audio, checks direct CREC-to-ASR coverage, rejects expanded or repeated CREC locations, and measures the local time residual after removing each window's systematic live-caption display lag. It also reads the separate audio and video fMP4 timelines as a container-level lip-sync check.
+
+```bash
+uv run tools/vsr_data/house_clip_gate.py measure WORK_DIR \
+  --transcribe-bin .../transcribe-cli \
+  --model .../parakeet-tdt-0.6b-v3-Q8_0.gguf
+uv run tools/vsr_data/house_clip_gate.py report WORK_DIR
+```
+
+`WORK_DIR/<day>/` must already contain the `house_fetch.py` window, the `house_align.py crec` package and the `house_spike.py` measurement. The output is JSON only: no House video, audio, crops, aligned clips or reconstruction manifests are written. The 2026-12-29 measurement is in `docs/research/artifacts/2026-12-29-house-clip-gate.json` and its interpretation is in `docs/research/2026-12-29-house-clip-alignment.md`.
+
 ## PeerTube unlabeled pool and ASR pseudo-labels (2026-12-24)
 
 `peertube_fetch.py` covers the top unlabeled-pool source from `docs/research/2026-12-24-permissive-video-sources.md`: PeerTube instances expose a per-video `licence.label` in the public API and carry long-form talking-head volume with no caption track. It pages `/api/v1/videos?sort=-publishedAt` on each instance in an instances file (one base URL per line), keeps only `Attribution` (CC BY), `CC0`, `Public domain` and `Free of known copyright restrictions` labels — every NC/SA/ND/ARR/unknown variant is rejected — ranks survivors on the candidate_filter.py keyword heuristics plus the API's real `duration`, and downloads the smallest audio+video file through its direct `fileUrl`, one instance at a time with jittered sleeps. It pauses with exit 75 under 5 GiB free, and `fetch_report.jsonl` makes `--resume` skip reported videos.

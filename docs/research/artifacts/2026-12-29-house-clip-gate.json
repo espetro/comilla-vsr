@@ -1,0 +1,522 @@
+{
+ "days": [
+  {
+   "day": "2026-11-12",
+   "session_hours": 5.103888888888889,
+   "speaker_diversity": {
+    "member_turns": 101,
+    "distinct_speakers": 45,
+    "top_speaker_share": 0.13861386138613863,
+    "top_five_share": 0.5247524752475248
+   },
+   "window_one_face_fraction": 0.618,
+   "candidate_spans": 23,
+   "accepted_spans": 13,
+   "acceptance_fraction": 0.5652173913043478,
+   "candidate_seconds": 300.0,
+   "accepted_seconds": 170.06808695652126,
+   "accepted_second_fraction": 0.5668936231884042,
+   "caption_crec_coverage": {
+    "count": 21,
+    "min": 0.391304347826087,
+    "median": 0.9444444444444444,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "caption_asr_coverage": {
+    "count": 23,
+    "min": 0.8222222222222222,
+    "median": 0.9459459459459459,
+    "p90": 0.9705882352941176,
+    "p99": 0.975,
+    "max": 1.0
+   },
+   "crec_asr_direct_coverage": {
+    "count": 21,
+    "min": 0.23323170731707318,
+    "median": 0.8529411764705882,
+    "p90": 0.972972972972973,
+    "p99": 0.9782608695652174,
+    "max": 1.0
+   },
+   "reason_counts": {
+    "crec-location-ambiguous": 1,
+    "crec-not-found": 2,
+    "crec-asr-coverage-low": 6,
+    "crec-span-expanded": 5,
+    "caption-crec-coverage-low": 2,
+    "midpoint-error-high": 2,
+    "duration-error-high": 2
+   },
+   "boundary_error_all_matched": {
+    "count": 21,
+    "min": 0.2220869565214727,
+    "median": 0.5590869565214955,
+    "p90": 1.121086956521708,
+    "p99": 6.294086956521625,
+    "max": 23.49891304347824
+   },
+   "midpoint_residual_all_matched": {
+    "count": 21,
+    "min": 0.005499999999926786,
+    "median": 0.1649999999999352,
+    "p90": 0.4750000000000796,
+    "p99": 2.921000000000049,
+    "max": 11.975499999999897
+   },
+   "duration_error_all_matched": {
+    "count": 21,
+    "min": 0.006000000000170758,
+    "median": 0.21399999999999153,
+    "p90": 0.9590869565214959,
+    "p99": 5.985999999999962,
+    "max": 23.806999999999903
+   },
+   "boundary_error_accepted": {
+    "count": 13,
+    "min": 0.2220869565214727,
+    "median": 0.43608695652146423,
+    "p90": 0.5680869565215971,
+    "p99": 0.7690869565218179,
+    "max": 0.7690869565218179
+   },
+   "midpoint_residual_accepted": {
+    "count": 13,
+    "min": 0.005499999999926786,
+    "median": 0.057500000000146656,
+    "p90": 0.2990000000001203,
+    "p99": 0.30054347826086136,
+    "max": 0.38250000000010687
+   },
+   "midpoint_residual_interior_accepted": {
+    "count": 12,
+    "min": 0.005499999999926786,
+    "median": 0.054500000000032855,
+    "p90": 0.18150000000008504,
+    "p99": 0.2990000000001203,
+    "max": 0.38250000000010687
+   },
+   "largest_accepted_error_s": 0.38250000000010687,
+   "largest_interior_accepted_error_s": 0.38250000000010687,
+   "largest_accepted_raw_boundary_error_s": 0.7690869565218179,
+   "accepted_face_adjusted_seconds_in_sample": 105.10207773913014,
+   "caption_midpoint_bias_s": [
+    -0.38008695652160895
+   ],
+   "media_start_delta_s": [
+    0.0
+   ]
+  },
+  {
+   "day": "2026-11-19",
+   "session_hours": 4.466388888888889,
+   "speaker_diversity": {
+    "member_turns": 47,
+    "distinct_speakers": 37,
+    "top_speaker_share": 0.0851063829787234,
+    "top_five_share": 0.2978723404255319
+   },
+   "window_one_face_fraction": 0.6503333333333333,
+   "candidate_spans": 24,
+   "accepted_spans": 14,
+   "acceptance_fraction": 0.5833333333333334,
+   "candidate_seconds": 300.0,
+   "accepted_seconds": 176.86099999999988,
+   "accepted_second_fraction": 0.5895366666666663,
+   "caption_crec_coverage": {
+    "count": 20,
+    "min": 0.4473684210526316,
+    "median": 0.9362519201228878,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "caption_asr_coverage": {
+    "count": 24,
+    "min": 0.4473684210526316,
+    "median": 0.9391705069124423,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "crec_asr_direct_coverage": {
+    "count": 20,
+    "min": 0.2983585858585859,
+    "median": 0.8925617427772601,
+    "p90": 0.9722222222222222,
+    "p99": 0.972972972972973,
+    "max": 1.0
+   },
+   "reason_counts": {
+    "crec-not-found": 4,
+    "crec-asr-coverage-low": 4,
+    "crec-span-expanded": 4,
+    "crec-location-ambiguous": 1,
+    "midpoint-error-high": 1,
+    "duration-error-high": 1,
+    "caption-crec-coverage-low": 3
+   },
+   "boundary_error_all_matched": {
+    "count": 20,
+    "min": 0.42250772200770825,
+    "median": 0.7815077220075608,
+    "p90": 1.1085077220077153,
+    "p99": 1.1725077220075661,
+    "max": 5.180507722007675
+   },
+   "midpoint_residual_all_matched": {
+    "count": 20,
+    "min": 0.0,
+    "median": 0.12025000000004837,
+    "p90": 0.33700000000004593,
+    "p99": 0.34775386100396233,
+    "max": 2.5599999999999454
+   },
+   "duration_error_all_matched": {
+    "count": 20,
+    "min": 0.001000000000175305,
+    "median": 0.31950000000006185,
+    "p90": 0.543999999999869,
+    "p99": 0.8575077220074121,
+    "max": 4.008000000000109
+   },
+   "boundary_error_accepted": {
+    "count": 14,
+    "min": 0.42250772200770825,
+    "median": 0.778007722007537,
+    "p90": 0.8535077220076062,
+    "p99": 1.1085077220077153,
+    "max": 1.1725077220075661
+   },
+   "midpoint_residual_accepted": {
+    "count": 14,
+    "min": 0.0,
+    "median": 0.1442499999999498,
+    "p90": 0.23050000000000637,
+    "p99": 0.30299999999999727,
+    "max": 0.34775386100396233
+   },
+   "midpoint_residual_interior_accepted": {
+    "count": 12,
+    "min": 0.0,
+    "median": 0.10074999999997658,
+    "p90": 0.20150000000001,
+    "p99": 0.23050000000000637,
+    "max": 0.30299999999999727
+   },
+   "largest_accepted_error_s": 0.34775386100396233,
+   "largest_interior_accepted_error_s": 0.30299999999999727,
+   "largest_accepted_raw_boundary_error_s": 1.1725077220075661,
+   "accepted_face_adjusted_seconds_in_sample": 115.01860366666658,
+   "caption_midpoint_bias_s": [
+    -0.6165077220076682
+   ],
+   "media_start_delta_s": [
+    0.0
+   ]
+  },
+  {
+   "day": "2026-12-02",
+   "session_hours": 7.358333333333333,
+   "speaker_diversity": {
+    "member_turns": 160,
+    "distinct_speakers": 62,
+    "top_speaker_share": 0.175,
+    "top_five_share": 0.41875
+   },
+   "window_one_face_fraction": 0.686,
+   "candidate_spans": 24,
+   "accepted_spans": 20,
+   "acceptance_fraction": 0.8333333333333334,
+   "candidate_seconds": 300.0,
+   "accepted_seconds": 250.18399999999974,
+   "accepted_second_fraction": 0.8339466666666658,
+   "caption_crec_coverage": {
+    "count": 23,
+    "min": 0.8064516129032258,
+    "median": 0.9583333333333334,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "caption_asr_coverage": {
+    "count": 24,
+    "min": 0.625,
+    "median": 0.9615942028985507,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "crec_asr_direct_coverage": {
+    "count": 23,
+    "min": 0.48220930232558135,
+    "median": 0.9565217391304348,
+    "p90": 0.9705882352941176,
+    "p99": 0.98,
+    "max": 1.0
+   },
+   "reason_counts": {
+    "crec-asr-coverage-low": 3,
+    "crec-span-expanded": 3,
+    "crec-not-found": 1,
+    "midpoint-error-high": 1,
+    "duration-error-high": 1
+   },
+   "boundary_error_all_matched": {
+    "count": 23,
+    "min": 0.404257575757601,
+    "median": 1.1242575757578663,
+    "p90": 1.675257575757751,
+    "p99": 1.7612575757578668,
+    "max": 12.928257575757712
+   },
+   "midpoint_residual_all_matched": {
+    "count": 23,
+    "min": 0.008750000000027569,
+    "median": 0.1797500000000909,
+    "p90": 0.4657500000001207,
+    "p99": 0.7838787878788622,
+    "max": 6.183249999999994
+   },
+   "duration_error_all_matched": {
+    "count": 23,
+    "min": 0.006000000000199179,
+    "median": 0.3730000000000615,
+    "p90": 0.8610000000001321,
+    "p99": 1.27100000000015,
+    "max": 11.678000000000111
+   },
+   "boundary_error_accepted": {
+    "count": 20,
+    "min": 0.404257575757601,
+    "median": 1.1587575757578037,
+    "p90": 1.675257575757751,
+    "p99": 1.675257575757751,
+    "max": 1.7612575757578668
+   },
+   "midpoint_residual_accepted": {
+    "count": 20,
+    "min": 0.008750000000027569,
+    "median": 0.15274999999991934,
+    "p90": 0.4657500000001207,
+    "p99": 0.4887499999999889,
+    "max": 0.7838787878788622
+   },
+   "midpoint_residual_interior_accepted": {
+    "count": 18,
+    "min": 0.008750000000027569,
+    "median": 0.14299999999995805,
+    "p90": 0.42475000000012386,
+    "p99": 0.4657500000001207,
+    "max": 0.4887499999999889
+   },
+   "largest_accepted_error_s": 0.7838787878788622,
+   "largest_interior_accepted_error_s": 0.4887499999999889,
+   "largest_accepted_raw_boundary_error_s": 1.7612575757578668,
+   "accepted_face_adjusted_seconds_in_sample": 171.62622399999984,
+   "caption_midpoint_bias_s": [
+    -0.9060075757576627
+   ],
+   "media_start_delta_s": [
+    0.0
+   ]
+  },
+  {
+   "day": "2026-12-03",
+   "session_hours": 3.5308333333333333,
+   "speaker_diversity": {
+    "member_turns": 38,
+    "distinct_speakers": 27,
+    "top_speaker_share": 0.15789473684210525,
+    "top_five_share": 0.42105263157894735
+   },
+   "window_one_face_fraction": 0.4085,
+   "candidate_spans": 23,
+   "accepted_spans": 13,
+   "acceptance_fraction": 0.5652173913043478,
+   "candidate_seconds": 297.53000000000065,
+   "accepted_seconds": 167.45100000000093,
+   "accepted_second_fraction": 0.5628037508822659,
+   "caption_crec_coverage": {
+    "count": 20,
+    "min": 0.4642857142857143,
+    "median": 0.9150268336314848,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "caption_asr_coverage": {
+    "count": 23,
+    "min": 0.7391304347826086,
+    "median": 0.96875,
+    "p90": 1.0,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "crec_asr_direct_coverage": {
+    "count": 20,
+    "min": 0.3111039691467138,
+    "median": 0.8555281392020917,
+    "p90": 0.9883720930232558,
+    "p99": 1.0,
+    "max": 1.0
+   },
+   "reason_counts": {
+    "crec-not-found": 3,
+    "caption-crec-coverage-low": 5,
+    "crec-asr-coverage-low": 6,
+    "crec-span-expanded": 6
+   },
+   "boundary_error_all_matched": {
+    "count": 20,
+    "min": 0.4000000000003183,
+    "median": 0.7290000000000489,
+    "p90": 1.4640000000003113,
+    "p99": 1.5550000000000068,
+    "max": 1.5550000000000068
+   },
+   "midpoint_residual_all_matched": {
+    "count": 20,
+    "min": 0.0030000000000427463,
+    "median": 0.13000000000012868,
+    "p90": 0.4539999999998656,
+    "p99": 0.46399999999988495,
+    "max": 0.538000000000153
+   },
+   "duration_error_all_matched": {
+    "count": 20,
+    "min": 0.011000000000080945,
+    "median": 0.19349999999974443,
+    "p90": 1.0569999999997322,
+    "p99": 1.2759999999997262,
+    "max": 1.6080000000007928
+   },
+   "boundary_error_accepted": {
+    "count": 13,
+    "min": 0.4000000000003183,
+    "median": 0.6670000000003711,
+    "p90": 1.2880000000007925,
+    "p99": 1.4640000000003113,
+    "max": 1.5550000000000068
+   },
+   "midpoint_residual_accepted": {
+    "count": 13,
+    "min": 0.0030000000000427463,
+    "median": 0.13249999999982265,
+    "p90": 0.22499999999988063,
+    "p99": 0.4539999999998656,
+    "max": 0.46399999999988495
+   },
+   "midpoint_residual_interior_accepted": {
+    "count": 12,
+    "min": 0.0030000000000427463,
+    "median": 0.13399999999990087,
+    "p90": 0.22499999999988063,
+    "p99": 0.4539999999998656,
+    "max": 0.46399999999988495
+   },
+   "largest_accepted_error_s": 0.46399999999988495,
+   "largest_interior_accepted_error_s": 0.46399999999988495,
+   "largest_accepted_raw_boundary_error_s": 1.5550000000000068,
+   "accepted_face_adjusted_seconds_in_sample": 68.40373350000037,
+   "caption_midpoint_bias_s": [
+    -0.5725000000002751
+   ],
+   "media_start_delta_s": [
+    0.01599999999962165
+   ]
+  }
+ ],
+ "windows_measured": 4,
+ "candidate_spans": 94,
+ "accepted_spans": 60,
+ "acceptance_fraction": 0.6382978723404256,
+ "candidate_seconds": 1197.5300000000007,
+ "accepted_seconds": 764.5640869565218,
+ "accepted_second_fraction": 0.6384508838663928,
+ "caption_crec_coverage": {
+  "count": 84,
+  "min": 0.391304347826087,
+  "median": 0.9444444444444444,
+  "p90": 1.0,
+  "p99": 1.0,
+  "max": 1.0
+ },
+ "caption_asr_coverage": {
+  "count": 94,
+  "min": 0.4473684210526316,
+  "median": 0.9466571834992887,
+  "p90": 1.0,
+  "p99": 1.0,
+  "max": 1.0
+ },
+ "crec_asr_direct_coverage": {
+  "count": 84,
+  "min": 0.23323170731707318,
+  "median": 0.882946001367054,
+  "p90": 0.9782608695652174,
+  "p99": 1.0,
+  "max": 1.0
+ },
+ "reason_counts": {
+  "crec-location-ambiguous": 2,
+  "crec-not-found": 10,
+  "crec-asr-coverage-low": 19,
+  "crec-span-expanded": 18,
+  "caption-crec-coverage-low": 10,
+  "midpoint-error-high": 4,
+  "duration-error-high": 4
+ },
+ "boundary_error_all_matched": {
+  "count": 84,
+  "min": 0.2220869565214727,
+  "median": 0.7815077220075608,
+  "p90": 1.5502575757578256,
+  "p99": 12.928257575757712,
+  "max": 23.49891304347824
+ },
+ "midpoint_residual_all_matched": {
+  "count": 84,
+  "min": 0.0,
+  "median": 0.13687499999997854,
+  "p90": 0.46399999999988495,
+  "p99": 6.183249999999994,
+  "max": 11.975499999999897
+ },
+ "duration_error_all_matched": {
+  "count": 84,
+  "min": 0.001000000000175305,
+  "median": 0.3014999999999546,
+  "p90": 0.9590869565214959,
+  "p99": 11.678000000000111,
+  "max": 23.806999999999903
+ },
+ "boundary_error_accepted": {
+  "count": 60,
+  "min": 0.2220869565214727,
+  "median": 0.7717973392646655,
+  "p90": 1.4640000000003113,
+  "p99": 1.675257575757751,
+  "max": 1.7612575757578668
+ },
+ "midpoint_residual_accepted": {
+  "count": 60,
+  "min": 0.0,
+  "median": 0.13462499999999622,
+  "p90": 0.3992500000000945,
+  "p99": 0.4887499999999889,
+  "max": 0.7838787878788622
+ },
+ "midpoint_residual_interior_accepted": {
+  "count": 54,
+  "min": 0.0,
+  "median": 0.1321249999998919,
+  "p90": 0.38250000000010687,
+  "p99": 0.4657500000001207,
+  "max": 0.4887499999999889
+ },
+ "largest_accepted_error_s": 0.7838787878788622,
+ "largest_interior_accepted_error_s": 0.4887499999999889,
+ "largest_accepted_raw_boundary_error_s": 1.7612575757578668
+}
