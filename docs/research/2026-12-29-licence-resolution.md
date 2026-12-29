@@ -75,6 +75,10 @@ Casa Rosada was over-accepted in the earlier register. The footer licence is rea
 
 "Do the videos published by Casa Rosada and by Vocería Presidencial on YouTube, including press-conference recordings and their audio, form part of 'los contenidos de Casa Rosada' licensed under Creative Commons Reconocimiento 2.5 Argentina? May those videos be downloaded, cropped, re-encoded and used as internal training input for a commercial machine-learning model, with attribution and without redistributing the videos or crops?"
 
+## Contact routes and drafts
+
+The contact-route pass is recorded in [the clarification-contacts note](2026-12-29-clarification-contacts.md). Draft emails exist in the local Drafts mailbox for Casa Rosada, Senado, Congreso, Alþingi, Câmara and the US House. None has been sent. Sending requires owner approval, and any reply has to be recorded in the provenance register before harvest or training.
+
 ## Execution consequence
 
 S3 no longer starts with Casa Rosada. The first measurement targets are DVIDS for English and Palazzo Chigi, the EC Audiovisual Service and VOA for non-English or multilingual yield, each under its named per-item or per-file filter. Casa Rosada, Senado video, Congreso video, Alþingi video and Câmara video are written-clarification or lawful-access leads, not harvestable training sources.

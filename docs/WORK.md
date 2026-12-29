@@ -20,7 +20,7 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 
 | Issue | What | Status |
 |---|---|---|
-| #10 | Measure DVIDS and conditional government-source yield; resolve written-clarification video leads (S3) | not started, licence pass done |
+| #10 | Measure DVIDS and conditional government-source yield; resolve written-clarification video leads (S3) | not started, licence pass and clarification drafts done |
 | #9 | Measure House floor training-only yield and CREC alignment (S10) | reopened, after performance spikes |
 | #3 | Data wanted: openly licensed video | open, standing call |
 | #1 | YouTube acceptability | open, supplementary not primary |

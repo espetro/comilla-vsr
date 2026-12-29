@@ -18,12 +18,12 @@ The video itself is downloaded from YouTube, which has its own terms of service.
 
 Used for controlled training and training-setup comparison, not in the published language checkpoints: [GRID](https://zenodo.org/records/3625687) (CC BY 4.0, Cooke et al. 2006). It may enter a future training mixture only with attribution; it cannot be the sole training set because its grammar is closed.
 
-Accepted in the register and not yet used in a published model:
+Accepted or conditional in the register and not yet used in a published model:
 
 | Source | Licence |
 |---|---|
 | [Voice of America](https://www.voanews.com/p/5338.html) language services, VOA-produced shots only | public domain |
-| Casa Rosada video (Argentina) | CC BY 2.5 AR |
+| Casa Rosada video (Argentina) | written clarification required; the CC BY 2.5 AR footer scope is unproven for YouTube videos |
 | [Italian Government](https://www.governo.it/it/note-legali) video | CC BY 3.0 unless marked otherwise |
 | [European Commission Audiovisual Service](https://audiovisual.ec.europa.eu/en/conditions-of-use) | CC BY 4.0 for EU-owned content |
 | Internet Archive: CCTV17 "Nadando Contra la Corriente", EFF "Digital Rights Bytes" | CC BY 3.0 and 4.0 |
