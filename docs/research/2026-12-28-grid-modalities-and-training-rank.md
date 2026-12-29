@@ -75,6 +75,7 @@ A single ranking would be false precision because the sources do different jobs.
 | 5 | AMI Meeting Corpus | Natural English conversational video with manual transcripts | CC BY 4.0 and multi-party speech | Low-resolution faces, speaking-face filtering needed, effective hours unmeasured |
 | 6 | VOA, Casa Rosada, Italian government, European Commission | Non-English or multilingual scale after filtering | Large accepted or public-domain source families | Pseudo-labels, speaking-face ambiguity, limited value for the English base model |
 | 7 | DVIDS | Candidate English statutory source | Public domain with timed captions and commercial use stated | Talking-head hours and speaking-face yield unmeasured |
+| 8 | Congreso, Senado, Alþingi, Câmara | Candidate parliamentary sources outside English | Large podium-video archives with human or near-verbatim transcripts | Wrong languages for the English base model, per-source legal or access caveats, yield and transcript pairing unmeasured |
 
 GRID ranks first for the immediate training loop because it is the only source that is synchronized, aligned, legally usable, prepared and small enough to iterate on. It does not outrank open-vocabulary sources for shipping quality, because it cannot measure or teach open-vocabulary lip reading. The House floor ranks second as upside, not as accepted scale: it becomes real training data only after the alignment and use-rights gates are settled.
 

@@ -20,7 +20,7 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 
 | Issue | What | Status |
 |---|---|---|
-| #10 | Measure Casa Rosada yield and pick its teacher (S3) | not started |
+| #10 | Measure Casa Rosada, DVIDS and parliamentary-source yield (S3) | not started |
 | #9 | Measure House floor training-only yield and CREC alignment (S10) | reopened, after performance spikes |
 | #3 | Data wanted: openly licensed video | open, standing call |
 | #1 | YouTube acceptability | open, supplementary not primary |

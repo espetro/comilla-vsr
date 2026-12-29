@@ -347,13 +347,14 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Cost:** follows from S4 and S6.
 - **Gate:** the suite's own floors. Until it runs, no permissive model can be called shippable, and that should be said plainly in any release note.
 
-### S3: Measure VOA and government-source yield (unblocks the data plan)
+### S3: Measure government and parliamentary source yield (unblocks the data plan)
 
-- **Question:** how many usable hours do the largest accepted non-English sources actually deliver after face, speaking-face and language filtering?
-- **Cost:** a bounded harvest job per source. VOA es/fr/pt are the priority because they are the biggest and the least measured.
-- **Metric:** `data_yield`: accepted hours per source video-hour, distinct speakers, top-speaker share.
-- **Gate:** a source is worth scaling only if its measured yield beats the YouTube-Commons rate.
-- **Register:** each source needs its row updated from the estimate to a measured figure.
+- **Question:** how many usable hours do the accepted government sources and the statutory parliamentary candidates actually deliver after face, speaking-face, transcript-alignment and language filtering?
+- **Cost:** measure Casa Rosada first because it is already accepted, then run bounded probes on DVIDS, Congreso, Alþingi, Câmara and Senado. VOA es/fr/pt, Palazzo Chigi and the EC Audiovisual Service remain in the same source class, with VOA dependent on pseudo-label quality.
+- **Metric:** `data_yield`: accepted hours per source video-hour, distinct speakers, top-speaker share, transcript-pairing error, and the specific licence or access blocker when a source cannot proceed.
+- **Gate:** a source is worth scaling only if its measured yield beats the YouTube-Commons rate and its transcript timing is tight enough to pair speech with lips at clip granularity. A source with unresolved access or licence terms is marked blocked or clarification-needed, never silently accepted.
+- **Register:** Casa Rosada needs measured numbers instead of estimates. DVIDS, Congreso, Alþingi, Câmara and Senado need measured status or explicit blockers. UK Parliament, Stortinget and the other explicit AI-training or non-commercial rejections stay rejected.
+- **Tracking:** GitHub issue #10.
 
 ### S10: Measure House floor training-only yield and alignment
 
