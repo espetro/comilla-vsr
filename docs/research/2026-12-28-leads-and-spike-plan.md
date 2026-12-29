@@ -259,7 +259,7 @@ The eval layer is strong. The layers before it are not.
 
 ## Part 5 — Spikes
 
-Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. The current order is **P1, P2, P3, S10, S1, S9, S2, S8, S5, S4, S6, S7, S3**. Performance comes first because every later quality comparison depends on what a training run costs and because the tiny-tts measurements are mechanisms to test here, not results to import. S10 follows because it is cheap and decides whether the largest English statutory source can be used at all.
+Each spike has a question, a cost, a metric, and a gate. None of them writes a score by hand. Spike IDs are stable, so the execution order is not numeric. P1, P2 and P3 were measured on 2026-12-29. The remaining order is **S10, S1, S9, S2, S8, S5, S4, S6, S7, S3**. S10 is first because it is cheap and decides whether the largest English statutory source can be used at all.
 
 ### P1: Steady-state GRID training baseline (performance; unblocks every training spike)
 
@@ -269,6 +269,7 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Method:** warm up until MPS shape compilation is out of the measurement, alternate run order, repeat enough times to expose thermal drift, and never use a cumulative average as the steady-state number.
 - **Gate:** the artifact is precise enough that a later 2% optimizer or memory change is visible above run-to-run noise.
 - **Tracking:** GitHub issue #15.
+- **Status:** measured on 2026-12-29. The sustained late-window baseline is about 3.1 s/step, or 191 frames/s, on the fixed small GRID shape. Whole-step noise on the fanless MPS machine is still too high for a 2% end-to-end claim, so optimizer and memory mechanisms have to be measured directly. The artifact is `docs/research/artifacts/2026-12-29-grid-lowlabel-perf.json`.
 
 ### P2: Fused AdamW on the comilla Conformer (performance)
 
@@ -277,6 +278,7 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Metric:** optimizer time where measurable, steady-state step time, peak memory, loss at matched steps and finite-gradient count.
 - **Gate:** adopt only if it is faster on the measured shape without a quality or stability regression. The direct construction sites are `ops/vsr_train/lowlabel.py` and `ops/vsr_train/ssl_raven.py`; production trainers need the clone patch through `ops/vsr_train/driver.py`.
 - **Tracking:** GitHub issue #15.
+- **Status:** measured and adopted on 2026-12-29 as an optimizer-cost improvement. Fused AdamW is 1.494x faster on the lowlabel parameter set and 1.288x faster on the ssl-raven parameter set. The small-model whole-step gain is below measurement noise, so no end-to-end speedup is claimed. Fused is now the default in both direct sites and the driver clone patch, with opt-outs recorded in `docs/memory/training.md`. The artifact is `docs/research/artifacts/2026-12-29-adamw-perf.json`.
 
 ### P3: Per-submodule activation checkpointing (performance and memory)
 
@@ -285,6 +287,7 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Metric:** peak memory, steady-state throughput, gradient parity against the uncheckpointed run, and maximum feasible batch or clip length.
 - **Gate:** adopt only if peak memory falls materially at per-submodule granularity. Whole-region wrapping is expected to be a no-op and does not count. RNG-sensitive operations must stay outside the checkpointed region or use a preserved RNG state.
 - **Tracking:** GitHub issue #15.
+- **Status:** measured on 2026-12-29 and shipped as an opt-in flag. Thirty-three per-submodule regions cut forward live memory by 73.0% and peak driver memory by 19.9%, at about 1.14x step cost. Gradient parity is inside the plain-repeat MPS noise floor. Maximum feasible batch or clip length remains unmeasured. The artifact is `docs/research/artifacts/2026-12-29-grid-lowlabel-perf.json`.
 
 ### S1: Finish the GRID comparison (unblocks S3, S4, S5)
 

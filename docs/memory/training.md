@@ -1,6 +1,6 @@
 # Training notes
 
-Updated 2026-12-28.
+Updated 2026-12-29.
 
 ## What has failed
 
@@ -50,6 +50,35 @@ Give the dataset tree and manifest tools absolute output paths.
 
 On an Apple silicon Mac, one epoch costs about 2.9 s per clip for the Spanish set and 3.9 s for the French set. Size the job's time cap from the clip count before queuing it.
 
+## GRID performance measurements (2026-12-29)
+
+Artifacts: [GRID training measurement](../research/artifacts/2026-12-29-grid-lowlabel-perf.json) and [AdamW measurement](../research/artifacts/2026-12-29-adamw-perf.json), produced by `ops/vsr_train/perf_grid.py` and `ops/vsr_train/perf_optim.py`. The fixed GRID shape is `small/fixed/chars`, batch 8, 75 frames, 88 by 88 crops, bf16 autocast, MPS, torch 2.16.0. The training-step measurement used 3 warm-up cycles, 12 measured cycles with rotating variant order, and a separate 24-step continuous baseline after 3 warm-up steps. The optimizer measurement used 3 warm-up cycles and 15 measured cycles. A timed training step includes data loading, forward, backward, gradient clipping and the optimizer step.
+
+The continuous baseline median over all measured steps was 2.799 s/step, or 214.4 frames/s. Thermal drift was still material: the second-half median was 1.166 times the first-half median. The late window, the final 8 of 24 measured steps, had median 3.139 s/step and 191.2 frames/s. Use about 3.1 s/step as the conservative sustained planning number on this fanless machine, while remembering that the first cool steps run near 2.5 s. Baseline peak driver memory rose by 5.41 GB over the constructed model in the fresh-process measurement; forward live memory rose by 3.13 GB. Data loading was about 5 ms median, so it is not the bottleneck. A 2% whole-step change is below this artifact's noise floor because thermal and system noise dominate whole-step comparisons. Optimizer and memory effects below are measured directly, not inferred from that noise.
+
+Fused AdamW is faster on both real parameter sets:
+
+| construction site | trainable parameters | tensors | unfused median | fused median | optimizer speedup | saving |
+|---|---:|---:|---:|---:|---:|---:|
+| `lowlabel.py` | 32,770,140 | 288 | 23.299 ms | 15.665 ms | 1.494x | 7.634 ms/step |
+| `ssl_raven.py` | 379,584,064 | 1,151 | 309.762 ms | 238.226 ms | 1.288x | 71.536 ms/step |
+
+The lowlabel whole-step comparison cannot resolve this gain: the paired fused ratio had median 0.983, mean 1.097 and standard error 0.090, while 7.6 ms is only about 0.25% of a 3 s step. The verified claim is optimizer cost, not a proven whole-step win for the small GRID model. Memory did not change materially, all measured gradients were finite, and a project unit test keeps fused and unfused parameters within 1e-5 after 10 matched MPS steps. Fused AdamW is now the default in `lowlabel.py`, `ssl_raven.py` and the supervised clone patch rendered by `ops/vsr_train/driver.py`. Use `--no-fused-optim` for `lowlabel.py` or `TrainConfig(fused_optim=False)` for the driver and SSL path if a future torch build regresses.
+
+Per-submodule activation checkpointing wraps 33 regions per step in the small model: 24 Conformer submodule regions, one frontend convolution region and 8 residual blocks. Feed-forward dropout stays outside the checkpointed hidden half, attention dropout is zero in this configuration, and positive dropout inside a directly checkpointed region is rejected rather than silently recomputed with new randomness. BatchNorm regions are also rejected, so the flag belongs with the fixed frame-wise-normalisation recipe, not the current BatchNorm recipe.
+
+| measurement | baseline | checkpointed | change |
+|---|---:|---:|---:|
+| forward live memory delta | 3.126 GB | 0.844 GB | 73.0% lower |
+| peak driver memory delta | 5.408 GB | 4.329 GB | 19.9% lower |
+| paired step cost | 1.000x | 1.144x median | about 14% slower |
+
+The paired checkpoint cost had mean 1.136 and standard error 0.081; the short fresh-process measurements independently gave 2.702 s against 2.369 s, also about 1.14x. Checkpointing trades about 14% step time for that memory headroom. It is available as `lowlabel.py --activation-checkpointing` and is not the default. The artifact does not yet measure the maximum feasible batch or clip length.
+
+Checkpoint parity passes within MPS repeat noise. The loss difference was exactly zero. A plain-against-plain repeated backward already differed by at most 0.003906 absolute on `frontend.frontend3D.0.weight`; checkpoint against plain differed by at most 0.000977 on the same tensor. In relative terms those were 0.001295 and 0.000324 of the reference gradient scale, so the checkpoint difference is smaller than the noise between two identical uncheckpointed backwards. Three of 288 gradient tensors were nonzero in both comparisons.
+
+`clip_grad_norm_(foreach=True)` still raises on MPS with `foreach=True was passed, but can't use the foreach API on mps tensors`. The local path remains the default non-foreach clip. Treat foreach clipping as CUDA-only until a CUDA measurement says otherwise.
+
 ## MPS compute findings borrowed from tiny-tts (2026-12-28)
 
 tiny-tts measured MPS speed and memory on this same M4 Air 24GB against its own model (`tiny-tts/docs/research/2026-12-28-device-speed-and-memory-plan.md` and `2026-12-28-quantization-mps-audit.md`). The findings are model-specific, so each one has to be re-checked against ours. What transfers, what does not, and what is still open for us:
@@ -64,9 +93,9 @@ tiny-tts measured MPS speed and memory on this same M4 Air 24GB against its own 
 
 **Needs measuring for us, because the mechanism is general.**
 
-- `AdamW(fused=True)` is worth ~2% end to end on tiny-tts (47.0 ms to 16.1 ms on the optimizer, 1.03x on the whole step) and is essentially free to try. We build `torch.optim.AdamW` directly in two places: `ops/vsr_train/lowlabel.py:359` and `ops/vsr_train/ssl_raven.py:266`. The production trainers (`ops/mps/train_local.py`, `ops/kaggle/vsr-train/kernel.py`) go through `ops/vsr_train/driver.py`, which renders a patched clone of the pinned auto_avsr `train.py` at pin `182b62837773ab01052d4ac21ef1d2203ea7d267`, so the fused flag there is a clone patch, not a one-line change in our code. Our parameter count is larger than tiny-tts's 7.2M, so the optimizer share of a step may be larger for us, which makes this worth measuring rather than assuming 2%.
-- `torch.nn.utils.clip_grad_norm_(..., foreach=True)` raises on MPS tensors, so it is not available to us either. On CUDA it is, and it should be measured there.
-- Activation checkpointing has to be applied per submodule. Wrapping a whole region is a peak-memory no-op, because backward rebuilds the full activation tape inside the region. tiny-tts measured 0% peak reduction for whole-decoder wrapping against 67% for per-submodule wrapping, with bit-identical gradients when the RNG draw sits outside the checkpointed region. Our encoder is a Conformer with per-block submodules, so the same granularity applies.
+- `AdamW(fused=True)` has now been measured here; see the 2026-12-29 GRID performance section above. tiny-tts's 2% whole-step win does not transfer as a claim, but the fused optimizer itself is faster on both comilla parameter sets and is now the default with an opt-out.
+- `torch.nn.utils.clip_grad_norm_(..., foreach=True)` raises on MPS tensors here too. On CUDA it is, and it should be measured there.
+- Activation checkpointing has to be applied per submodule. Wrapping a whole region is a peak-memory no-op, because backward rebuilds the full activation tape inside the region. tiny-tts measured 0% peak reduction for whole-decoder wrapping against 67% for per-submodule wrapping, with bit-identical gradients when the RNG draw sits outside the checkpointed region. Our measured per-submodule result is above: lower memory, about 1.14x step cost, and parity within MPS repeat noise.
 - `save_on_cpu(device_type="cpu")` needs the explicit `device_type`, because the parameter's default is `"cuda"`. On unified memory it is a scheduling win, not a capacity win, and it costs about 10x wall clock, so it is an OOM fallback, not an optimisation.
 
 **Already settled for us, no work needed.** Our `ops/mps/dtype_bench.py` measured that MPS has no int8 compute path: the same missing-kernel problem tiny-tts found (`aten::_int_mm` is not implemented for MPS, and there is no qint8 tensor on MPS at all). Our ONNX export path is ONNX Runtime *dynamic* int8, which is a different thing from int8 training and is unaffected. Our `ops/vsr_train/qat.py` is weight-only fake quant, matching what ORT does at inference, and tiny-tts's audit agrees that weight-only is the right scope.

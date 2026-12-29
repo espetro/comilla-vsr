@@ -53,6 +53,7 @@ class TrainConfig:
     # of every run for nothing: the top-k copy is what the monitor tracks.
     save_last: bool = True
     lr: float = 0.0002
+    fused_optim: bool = True
     train_num_buckets: int = 8
     limit_train_batches: int | None = None  # smoke runs only; None = full epoch
     limit_val_batches: int | None = None
@@ -277,6 +278,7 @@ def ssl_env(config: TrainConfig) -> dict[str, str]:
         "predictor_blocks": config.ssl_predictor_blocks,
         "encoder_blocks": config.ssl_encoder_blocks,
         "weight_decay": config.ssl_weight_decay,
+        "fused_optim": config.fused_optim,
         "target_norm": config.ssl_target_norm,
         "accumulate": config.ssl_accumulate,
         "num_workers": config.num_workers,
@@ -375,6 +377,20 @@ def build_patches(config: TrainConfig) -> list[Patch]:
             "super().__init__(optimizer, last_epoch=last_epoch, verbose=verbose)",
             "super().__init__(optimizer, last_epoch=last_epoch)",
             "drop removed verbose kwarg for torch>=2.6",
+        ),
+        Patch(
+            "lightning.py",
+            "    def configure_optimizers(self):\n"
+            "        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.args.lr, weight_decay=self.args.weight_decay, betas=(0.9, 0.98))\n",
+            "    def configure_optimizers(self):\n"
+            "        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.args.lr, weight_decay=self.args.weight_decay, betas=(0.9, 0.98), "
+            f"fused={config.fused_optim})\n",
+            "AdamW fused flag",
+            pattern=(
+                r"    def configure_optimizers\(self\):\n"
+                r"        optimizer = torch\.optim\.AdamW\(self\.model\.parameters\(\), lr=self\.args\.lr, "
+                r"weight_decay=self\.args\.weight_decay, betas=\(0\.9, 0\.98\)(?:, fused=(?:True|False))?\)\n"
+            ),
         ),
     ]
     if config.log_mps_memory:

@@ -264,7 +264,8 @@ class SSLModule(LightningModule):
     def configure_optimizers(self):
         params = [p for p in self.parameters() if p.requires_grad]
         optimizer = torch.optim.AdamW(params, lr=self.args.lr, betas=(0.9, 0.999),
-                                      weight_decay=self.cfg["weight_decay"])
+                                      weight_decay=self.cfg["weight_decay"],
+                                      fused=bool(self.cfg.get("fused_optim", True)))
         batches = len(self.trainer.datamodule.train_dataloader()) / self.trainer.num_devices
         steps = math.ceil(batches / self.cfg["accumulate"])  # the scheduler steps with the optimizer
         scheduler = WarmupCosineScheduler(optimizer, self.args.warmup_epochs,

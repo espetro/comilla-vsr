@@ -11,9 +11,9 @@ A licence and landscape review on 2026-12-28 reshaped the plan:
 - [ARCHITECTURE.md](../../ARCHITECTURE.md) is the map of the whole system, with the two tracks, the licence gate, the pipeline and the metrics.
 - [The leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md) audits every published VSR model's licence chain, checks the ASR teachers, and orders the spike queue with performance measurement first.
 
-The next effort is the performance baseline in issue #15, then the quality spikes in that plan. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
+The performance spikes in issue #15 are measured. The next effort is the House clip-level alignment check in issue #9, then the quality spikes in that plan. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
 
-**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 government and parliamentary yield, #9 House floor alignment, #3), model and performance (#15 performance-first spikes, #12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement.
+**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 government and parliamentary yield, #9 House floor alignment, #3), model (#12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed, and issue #15 is measured. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement.
 
 A second research pass produced [the open-weights licensing landscape](../research/2026-12-28-open-weights-licensing-landscape.md), which surveys how the field actually ships permissively licensed models across speech/audio, image/video and text/code. The finding stands as background, but the dataset-release recommendation is withdrawn: the owner closed that goal later on 2026-12-28. Docs and the paper will list the datasets used, with provenance and attribution, and no media corpus or reconstruction package will be released.
 
@@ -40,7 +40,7 @@ No German model was trained.
 - **The government-source licence pass changed S3.** DVIDS is the next English measurement because commercial use is expressly authorised, subject to per-asset screening, the non-endorsement disclaimer and caption confirmation. Casa Rosada is downgraded from accepted to written-clarification required because its sampled YouTube press-conference video has no CC marker. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material are conditional sources. Congreso video, Senado video, Alþingi video and Câmara video need written clarification or a lawful access path. See [the licence-resolution note](../research/2026-12-29-licence-resolution.md).
 - **The dataset-release goal is closed.** The model card and paper will list the datasets used with attribution. There is no ZONOS3-style partition, redistributable corpus or reconstruction package.
 - **GRID is training data.** It remains too small and closed-vocabulary to prove shipping quality, but it is now the controlled training bed for architecture, modality and performance work. Every GRID clip is audiovisual at the source; `ops/vsr_train/grid_modality.py` writes explicit video, audio and audiovisual training-view manifests.
-- **Performance spikes come first.** P1 measures the steady-state GRID training baseline, P2 measures fused AdamW, and P3 measures per-submodule activation checkpointing before further quality runs.
+- **The performance spikes are measured.** The sustained small-GRID baseline is about 3.1 s/step after thermal ramp-up. Fused AdamW is faster as an optimizer on both direct parameter sets and is now the default, although the small-model whole-step gain is below measurement noise. Activation checkpointing cuts forward live memory by 73.0% and peak driver memory by 19.9% at about 1.14x step cost, so it is an opt-in memory lever rather than a default. Details and artifacts are in [training.md](training.md).
 - **The shipping gate has never run.** `shipping-permissive-v1` reports 0 eligible clips. It is the only suite whose verdict can gate a release, and it has no data.
 - **The app's auto_avsr English model cannot ship commercially** (BBC terms require permission for AI training; LRS2 is non-commercial academic research). Owner decided 2026-12-28 to keep it as is and remove it in the next release, since its quality is low anyway. Tracked in `espetro/comilla` issue #120.
 
@@ -49,10 +49,10 @@ No German model was trained.
 1. The direction was an MIT or Apache-2.0 English base model that predicts phonemes, with every other language as a fine-tune of it ([english-base.md](english-base.md)).
 2. Reconcile the English hour count, which differs between the decision log and the dataset manifest ([data.md](data.md)).
 3. If the prepared GRID tree is refreshed, run `ops/vsr_train/grid_prepare.py` and then `ops/vsr_train/grid_modality.py`. The existing tree already has modality manifests from the first scan.
-4. Run the performance spikes first: P1 steady-state baseline, P2 fused AdamW, P3 activation checkpointing.
+4. Finish the S10 clip-level alignment check before considering any House floor training use.
 5. Finish the GRID comparison, which stopped after one scored run ([training.md](training.md)).
 6. Run the permissive-init comparison, then build the English held-out set and score the app's current English model on it.
 7. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
-8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there. After P1-P3, finish the S10 clip-level alignment check before considering any House floor training use.
+8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there.
 
 `roadmap.md` does not reflect this direction.

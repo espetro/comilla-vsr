@@ -21,7 +21,7 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 | Issue | What | Status |
 |---|---|---|
 | #10 | Measure DVIDS and conditional government-source yield; resolve written-clarification video leads (S3) | not started, licence pass done |
-| #9 | Measure House floor training-only yield and CREC alignment (S10) | reopened, after performance spikes |
+| #9 | Measure House floor training-only yield and CREC alignment (S10) | next |
 | #3 | Data wanted: openly licensed video | open, standing call |
 | #1 | YouTube acceptability | open, supplementary not primary |
 | #16 | GRID modality preprocessing and training-view manifests | done, issue closed |
@@ -32,7 +32,7 @@ The English model needs roughly 400 hours to escape the memorisation regime. You
 
 | Issue | What | Status |
 |---|---|---|
-| #15 | Performance-first spikes: steady-state baseline, fused AdamW, activation checkpointing | next |
+| #15 | Performance-first spikes: steady-state baseline, fused AdamW, activation checkpointing | done |
 | #12 | Cross-domain exploration: 2×2 init×output matrix, ASR auxiliary | not started |
 | #2 | Roadmap to a model that reads lips | open |
 | #4 | Runtime portability across stacks | in progress, separate thread |
