@@ -150,6 +150,18 @@ class ClusterAndSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0]["candidate_data_yield_fraction"], 0.125)
         self.assertAlmostEqual(rows[0]["potential_data_yield_fraction_if_review_cleared"], 0.325)
 
+    def test_caption_filtered_yield_uses_only_captioned_source_hours(self):
+        assets = [
+            {"asset_id": "1", "length_seconds": 100.0, "caption_present": True, "rights_status": "candidate"},
+            {"asset_id": "2", "length_seconds": 100.0, "caption_present": True, "rights_status": "review"},
+            {"asset_id": "3", "length_seconds": 500.0, "caption_present": False, "rights_status": "candidate"},
+        ]
+        measured = [{"asset_id": "1", "accepted_seconds": 25.0}, {"asset_id": "2", "accepted_seconds": 25.0}]
+        result = probe.caption_filtered_yield(assets, measured)
+        self.assertAlmostEqual(result["candidate_yield_among_captioned_candidate_assets"], 0.25)
+        self.assertAlmostEqual(result["potential_yield_among_captioned_candidate_review_assets"], 0.25)
+        self.assertAlmostEqual(result["captioned_source_hours"], 200.0 / 3600)
+
     def test_bootstrap_yield_returns_deterministic_interval_endpoints(self):
         assets = [
             {"asset_id": str(i), "length_seconds": 100.0, "rights_status": "candidate" if i == 1 else "review"}

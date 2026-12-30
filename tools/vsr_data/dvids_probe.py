@@ -818,6 +818,52 @@ def category_breakdown(assets: list[dict[str, Any]], measured: list[dict[str, An
     return sorted(rows, key=lambda row: float(row["source_hours"]), reverse=True)
 
 
+def caption_filtered_yield(assets: list[dict[str, Any]], measured: list[dict[str, Any]]) -> dict[str, Any]:
+    """Yield after the metadata filters a real harvester can apply before downloading media.
+
+    The all-catalog ratio is conservative because half the random assets have no captions.
+    These ratios instead answer the operational question: once caption presence and the
+    mechanical rights screen are known, how much accepted face-time comes out of each
+    captioned source hour in the kept legal bucket?
+    """
+    measured_by_id = latest_rows(measured)
+    source = {"candidate": 0.0, "review": 0.0, "reject": 0.0, "all": 0.0}
+    accepted = {"candidate": 0.0, "review": 0.0}
+    for asset in assets:
+        if asset.get("fetch_error") or not asset.get("caption_present"):
+            continue
+        status = str(asset.get("rights_status") or "error")
+        seconds = float(asset.get("length_seconds") or 0.0)
+        source["all"] += seconds
+        if status in source:
+            source[status] += seconds
+        if status in accepted:
+            row = measured_by_id.get(str(asset.get("asset_id")), {})
+            accepted[status] += float(row.get("accepted_seconds") or 0.0)
+    potential = accepted["candidate"] + accepted["review"]
+    captioned_candidate_review = source["candidate"] + source["review"]
+    return {
+        "captioned_source_hours": source["all"] / 3600,
+        "candidate_captioned_source_hours": source["candidate"] / 3600,
+        "review_captioned_source_hours": source["review"] / 3600,
+        "candidate_yield_among_captioned_candidate_assets": (
+            accepted["candidate"] / source["candidate"] if source["candidate"] else None
+        ),
+        "candidate_minutes_per_captioned_candidate_source_hour": (
+            accepted["candidate"] / source["candidate"] * 60 if source["candidate"] else None
+        ),
+        "candidate_yield_among_all_captioned_assets": (
+            accepted["candidate"] / source["all"] if source["all"] else None
+        ),
+        "potential_yield_among_captioned_candidate_review_assets": (
+            potential / captioned_candidate_review if captioned_candidate_review else None
+        ),
+        "potential_minutes_per_captioned_candidate_review_source_hour": (
+            potential / captioned_candidate_review * 60 if captioned_candidate_review else None
+        ),
+    }
+
+
 def bootstrap_yield(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
                     iterations: int = 2000, seed: int = 20261230) -> dict[str, Any]:
     """Percentile bootstrap intervals for ratio estimators over sampled assets.
@@ -872,6 +918,7 @@ def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
         if path.exists():
             result[name.removesuffix(".json").replace("-", "_")] = json.loads(path.read_text(encoding="utf-8"))
     result["category_breakdown"] = category_breakdown(assets, measured)
+    result["caption_filtered_yield"] = caption_filtered_yield(assets, measured)
     result["bootstrap"] = bootstrap_yield(assets, measured, iterations=bootstrap_iterations)
     return result
 
