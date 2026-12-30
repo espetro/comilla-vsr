@@ -17,6 +17,7 @@ fixed:   CTC only, per-frame normalisation, batches of 8, horizontal flip, and o
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -208,9 +209,34 @@ def replace_batch_norm(model: nn.Module) -> None:
     for module in list(model.modules()):
         for name, child in list(module.named_children()):
             if isinstance(child, (nn.BatchNorm2d, nn.BatchNorm3d)):
-                setattr(module, name, FrameGroupNorm(child.num_features))
+                replacement: nn.Module = FrameGroupNorm(child.num_features)
             elif isinstance(child, nn.BatchNorm1d):
-                setattr(module, name, ChannelNorm(child.num_features))
+                replacement = ChannelNorm(child.num_features)
+            else:
+                continue
+            # A pretrained scale and offset carry over; a fresh BatchNorm has 1 and 0, the new layer's defaults.
+            replacement.norm.load_state_dict({"weight": child.weight.detach(), "bias": child.bias.detach()})
+            setattr(module, name, replacement)
+
+
+def read_safetensors(path: Path, prefix: str) -> dict[str, torch.Tensor]:
+    """The tensors under `prefix`, with the prefix removed. The format is a JSON header and raw buffers."""
+    kinds = {"F32": torch.float32, "I64": torch.int64}
+    with path.open("rb") as handle:
+        header_bytes = int.from_bytes(handle.read(8), "little")
+        header = json.loads(handle.read(header_bytes))
+        out: dict[str, torch.Tensor] = {}
+        for name, spec in header.items():
+            if name == "__metadata__" or not name.startswith(prefix):
+                continue
+            start, end = spec["data_offsets"]
+            handle.seek(8 + header_bytes + start)
+            data = bytearray(handle.read(end - start))
+            out[name[len(prefix):]] = torch.frombuffer(data, dtype=kinds[spec["dtype"]]).reshape(spec["shape"]).clone()
+    return out
+
+
+FRONTEND_PREFIX = "feature_extractor_video.resnet."  # AV-HuBERT's video frontend, the same ResNet as auto_avsr's
 
 
 class ActivationCheckpoint:
@@ -323,16 +349,18 @@ class ActivationCheckpoint:
 
 
 class Model(nn.Module):
-    def __init__(self, auto_avsr: str, config: dict):
+    def __init__(self, auto_avsr: str, config: dict, frontend_init: Path | None = None):
         super().__init__()
         if auto_avsr not in sys.path:
             sys.path.insert(0, auto_avsr)
         from espnet.nets.pytorch_backend.encoder.conformer_encoder import ConformerEncoder
-        from espnet.nets.pytorch_backend.frontend.resnet import video_resnet
+        from espnet.nets.pytorch_backend.frontend.resnet import Conv3dResNet
 
         dim, heads, units, blocks, decoder_blocks = SIZES[config["size"]]
         vocab = len(config["vocab"])
-        self.frontend = video_resnet()
+        self.frontend = Conv3dResNet(relu_type=config.get("frontend_activation", "swish"))
+        if frontend_init is not None:
+            self.frontend.load_state_dict(read_safetensors(frontend_init, FRONTEND_PREFIX), strict=True)
         pool = self.frontend.frontend3D[-1]
         self.frontend.frontend3D[-1] = SpatialMaxPool3d(pool.kernel_size, pool.stride, pool.padding)
         self.proj = nn.Linear(512, dim)
@@ -355,11 +383,17 @@ class Model(nn.Module):
         return out, mask
 
 
-def build(auto_avsr: str, size: str, recipe: str, units: str, teacher: bool) -> tuple[dict, Model]:
+def build(auto_avsr: str, size: str, recipe: str, units: str, teacher: bool,
+          frontend_activation: str = "swish", frontend_init: Path | None = None) -> tuple[dict, Model]:
     config: dict[str, Any] = {"size": size, "recipe": recipe, "units": units, "teacher": teacher, **RECIPES[recipe]}
     config["input_view"] = "video"
     config["vocab"] = vocabulary(units, config["decoder"])
-    return config, Model(auto_avsr, config)
+    config["frontend_activation"] = frontend_activation
+    config["frontend_init"] = None
+    if frontend_init is not None:
+        with frontend_init.open("rb") as handle:
+            config["frontend_init"] = hashlib.file_digest(handle, "sha256").hexdigest()
+    return config, Model(auto_avsr, config, frontend_init)
 
 
 def load_view_rows(root: Path, view: str = "video") -> list[dict]:
@@ -509,11 +543,17 @@ def main() -> None:
     parser.add_argument("--device", default="mps")
     parser.add_argument("--fused-optim", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--activation-checkpointing", action="store_true")
+    parser.add_argument("--frontend-activation", choices=("swish", "prelu"), default="swish")
+    parser.add_argument("--init-frontend", type=Path,
+                        help="AV-HuBERT model.safetensors; only its video ResNet is loaded (needs prelu)")
     args = parser.parse_args()
+    if args.init_frontend and args.frontend_activation != "prelu":
+        parser.error("--init-frontend needs --frontend-activation prelu")
 
     torch.manual_seed(0)
     random.seed(0)
-    config, model = build(args.auto_avsr, args.size, args.recipe, args.units, args.teacher is not None)
+    config, model = build(args.auto_avsr, args.size, args.recipe, args.units, args.teacher is not None,
+                          args.frontend_activation, args.init_frontend)
     config["fused_optim"] = args.fused_optim
     config["activation_checkpointing"] = args.activation_checkpointing
     if args.activation_checkpointing:

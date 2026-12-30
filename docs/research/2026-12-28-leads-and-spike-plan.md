@@ -307,6 +307,9 @@ Each spike has a question, a cost, a metric, and a gate. None of them writes a s
 - **Caveat to record with the result:** the encoder is Japanese and audio-visual, so a negative result is evidence about *this* init on *this* task, not proof that no permissive init can work.
 - **Blocker:** the AV-HuBERT encoder is a different architecture from our auto_avsr Conformer. It needs an adapter or a second export path, which is why this is a candidate and not a plan. Check the shape mismatch before committing MPS time.
 
+- **Status (2026-12-30):** the blocker is resolved for the video frontend. All 120 parameters of auto_avsr's `Conv3dResNet` match `feature_extractor_video.resnet.*` in `enactic/japanese-avhubert-base` @ `79a71ee7` by name and shape, and with `relu_type="prelu"` the 137 tensors load strictly. Input normalisation is identical (0.421, 0.165). No adapter is needed. Only the frontend transfers (11.2M of 32.8M parameters in the small model); their Transformer has no counterpart in our Conformer. `lowlabel.py --frontend-activation prelu --init-frontend model.safetensors` runs it. Two arms are queued: a PReLU from-scratch control and the PReLU init, so the activation change is not credited to the weights. The S9 gate compares the init with the `small-fixed-chars` unseen number, and the control is what says why it moved.
+- **Caveats for the result:** their mouth crop uses different face landmarks from ours. The `fixed` recipe replaces BatchNorm with per-frame GroupNorm, so the pretrained scale and offset carry over but the running statistics do not. A weak result can come from either.
+
 ### S2: Build the English held-out set and score the app's model on it (unblocks the target)
 
 - **Question:** what is the actual number a permissive English model has to beat?
