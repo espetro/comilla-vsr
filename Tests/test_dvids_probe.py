@@ -1,0 +1,136 @@
+"""Offline fixtures for the bounded DVIDS probe."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+probe = _load("comilla_dvids_probe", ROOT / "tools" / "vsr_data" / "dvids_probe.py")
+yf = _load("comilla_youtube_fetch_for_dvids", ROOT / "tools" / "vsr_data" / "youtube_fetch.py")
+
+PAGE = """
+<html><body>
+<h1 class="asset-title">Interview: Example Speaker</h1>
+<h3>LEY, FRANCE</h3><h3>09.19.2026</h3><h3>Video by Airman Example</h3>
+<h3 class="the_unit"><a href="/unit/AFNE">Regional Media Center AFN Europe</a></h3>
+<video><source src="https://cdn.example/video/test.mp4" type="video/mp4" />
+<track kind="captions" label="English closed captioning" src="/video/closedcaption/id/123" srclang="en"></track></video>
+<table><tbody>
+<tr><td>Date Taken:</td><td>09.19.2026</td></tr>
+<tr><td>Category:</td><td>Interviews</td></tr>
+<tr><td>Video ID:</td><td>123</td></tr>
+<tr><td>Filename:</td><td>DOD_TEST</td></tr>
+<tr><td>Length:</td><td>00:04:05</td></tr>
+</tbody></table>
+<li class="optionsLoggedIn closedcaptionIncomplete"><a href="/download/video_srt/123">Download Closed Caption</a></li>
+</body></html>
+"""
+
+
+class AssetParsingTests(unittest.TestCase):
+    def test_parse_asset_reads_metadata_caption_and_rights_screen(self):
+        asset = probe.parse_asset(PAGE, "https://www.dvidshub.net/video/123/interview-example-speaker")
+        self.assertEqual(asset["asset_id"], "123")
+        self.assertEqual(asset["title"], "Interview: Example Speaker")
+        self.assertEqual(asset["category"], "Interviews")
+        self.assertEqual(asset["length_seconds"], 245)
+        self.assertEqual(asset["credit"], "Video by Airman Example")
+        self.assertEqual(asset["unit"], "Regional Media Center AFN Europe")
+        self.assertEqual(asset["mp4_url"], "https://cdn.example/video/test.mp4")
+        self.assertEqual(asset["caption_url"], "https://www.dvidshub.net/video/closedcaption/id/123")
+        self.assertTrue(asset["caption_present"])
+        self.assertTrue(asset["caption_unreviewed"])
+        self.assertEqual(asset["rights_status"], "candidate")
+
+    def test_caption_without_incomplete_download_warning_is_treated_as_reviewed(self):
+        asset = probe.parse_asset(PAGE.replace(' class="optionsLoggedIn closedcaptionIncomplete"', ' class="optionsLoggedIn"'),
+                                  "https://www.dvidshub.net/video/123/x")
+        self.assertTrue(asset["caption_reviewed"])
+
+    def test_courtesy_credit_is_rejected_by_the_first_pass_screen(self):
+        page = PAGE.replace("Video by Airman Example", "Courtesy Video")
+        asset = probe.parse_asset(page, "https://www.dvidshub.net/video/123/x")
+        self.assertEqual(asset["rights_status"], "reject")
+        self.assertIn("third-party", asset["rights_reason"])
+
+    def test_missing_credit_needs_review(self):
+        page = PAGE.replace("<h3>Video by Airman Example</h3>", "")
+        asset = probe.parse_asset(page, "https://www.dvidshub.net/video/123/x")
+        self.assertEqual(asset["rights_status"], "review")
+
+
+class CaptionTests(unittest.TestCase):
+    def test_parse_vtt_accepts_minutes_without_hours(self):
+        cues = probe.parse_vtt("WEBVTT\n\n00:00.690 --> 00:04.250\nVery good\n\n01:04.250 --> 01:06.000\nto see you\n")
+        self.assertEqual(len(cues), 2)
+        self.assertAlmostEqual(cues[0].start, 0.690)
+        self.assertAlmostEqual(cues[0].end, 4.250)
+        self.assertAlmostEqual(cues[1].start, 64.250)
+        self.assertEqual(cues[1].text, "to see you")
+
+    def test_caption_stats_clips_windows_to_the_asset_duration(self):
+        cues = [yf.Cue(0.0, 4.0, "alpha beta"), yf.Cue(4.0, 8.0, "gamma delta")]
+        stats = probe.caption_stats(cues, 8.0)
+        self.assertEqual(stats["caption_cues"], 2)
+        self.assertAlmostEqual(stats["caption_coverage"], 1.0)
+        self.assertLessEqual(stats["window_seconds"], 8.0)
+        self.assertLessEqual(stats["window_coverage"], 1.0)
+
+    def test_caption_sample_times_stay_inside_caption_time(self):
+        cues = [yf.Cue(float(i), float(i) + 1.0, f"w{i}") for i in range(100)]
+        times = probe.caption_sample_times(cues, 101.0, 7)
+        self.assertEqual(len(times), 7)
+        self.assertEqual(times, sorted(times))
+        self.assertTrue(all(0.0 <= t <= 100.0 for t in times))
+
+
+class ClusterAndSummaryTests(unittest.TestCase):
+    def test_cluster_vectors_separates_distant_shapes(self):
+        try:
+            import numpy as np
+        except ModuleNotFoundError:
+            self.skipTest("numpy is not installed in the lightweight test environment")
+
+        vectors = [np.zeros(4), np.array([0.1, 0.0, 0.0, 0.0]), np.array([4.0, 4.0, 4.0, 4.0])]
+        self.assertEqual(probe.cluster_vectors(vectors, threshold=0.45), [0, 0, 1])
+
+    def test_summarize_counts_accepted_hours_against_all_sampled_source_hours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            assets = [
+                {"asset_id": "1", "length_seconds": 100.0, "caption_present": True, "rights_status": "candidate"},
+                {"asset_id": "2", "length_seconds": 100.0, "caption_present": False, "rights_status": "review"},
+            ]
+            measured = [{
+                "asset_id": "1", "caption_fetch": "ok", "caption_coverage": 0.8, "caption_end_delta": 1.0,
+                "cue_duration_median": 2.0, "window_seconds": 50.0, "face_frames": 5,
+                "one_face_fraction": 0.5, "accepted_seconds": 25.0,
+            }]
+            for name, rows in (("assets.jsonl", assets), ("measured.jsonl", measured)):
+                (work / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            summary = probe.summarize(work)
+            self.assertEqual(summary["sample_assets"], 2)
+            self.assertAlmostEqual(summary["data_yield_fraction"], 0.125)
+            self.assertAlmostEqual(summary["accepted_minutes_per_source_hour"], 7.5)
+            self.assertEqual(summary["caption_present_assets"], 1)
+            self.assertEqual(summary["media_measured_assets"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
