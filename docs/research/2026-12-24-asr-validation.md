@@ -1,6 +1,6 @@
 # ASR validation of harvested (video, transcript) pairs
 
-Date: 2026-12-24. Tool: `tools/vsr_data/asr_validate.py`. Data: the YouTube-Commons English clips from the bulk fetcher. These are data-screening statistics, not recognition quality claims, and no eval score record was written.
+Date: 2026-12-24. The default model changed on 2026-12-30, see `2026-12-30-asr-ultra.md`. Tool: `tools/vsr_data/asr_validate.py`. Data: the YouTube-Commons English clips from the bulk fetcher. These are data-screening statistics, not recognition quality claims, and no eval score record was written.
 
 ## Summary
 
