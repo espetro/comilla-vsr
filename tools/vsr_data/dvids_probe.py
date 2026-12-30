@@ -864,6 +864,79 @@ def caption_filtered_yield(assets: list[dict[str, Any]], measured: list[dict[str
     }
 
 
+def asr_joined_breakdown(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
+                         asr_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Join the one-window ASR census back to rights, category and measured hours.
+
+    A verdict is asset-level evidence only: one caption window was checked in each asset.
+    Weighting that verdict by the asset's measured accepted hours is a useful scale signal,
+    but it is not the same as checking every caption window in the asset.
+    """
+    assets_by_id = {str(row.get("asset_id")): row for row in assets}
+    measured_by_id = latest_rows(measured)
+    verdict_counts: dict[str, int] = {}
+    by_rights: dict[str, dict[str, int]] = {}
+    by_category: dict[str, dict[str, int]] = {}
+    source_hours: dict[str, float] = {}
+    accepted_hours: dict[str, float] = {}
+    source_hours_by_rights_verdict: dict[str, dict[str, float]] = {}
+    accepted_hours_by_rights_verdict: dict[str, dict[str, float]] = {}
+    deltas_by_verdict: dict[str, list[float]] = {}
+    mismatch_by_verdict: dict[str, list[float]] = {}
+    joined = 0
+    for row in asr_rows:
+        asset_id = str(row.get("asset_id") or "")
+        asset = assets_by_id.get(asset_id)
+        if asset is None:
+            continue
+        joined += 1
+        verdict = str(row.get("verdict") or "unknown")
+        status = str(asset.get("rights_status") or "error")
+        category = str(asset.get("category") or "uncategorized")
+        verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
+        by_rights.setdefault(status, {})[verdict] = by_rights.setdefault(status, {}).get(verdict, 0) + 1
+        by_category.setdefault(category, {})[verdict] = by_category.setdefault(category, {}).get(verdict, 0) + 1
+        source = float(asset.get("length_seconds") or 0.0) / 3600
+        measured_row = measured_by_id.get(asset_id, {})
+        accepted = float(measured_row.get("accepted_seconds") or 0.0) / 3600
+        source_hours[verdict] = source_hours.get(verdict, 0.0) + source
+        accepted_hours[verdict] = accepted_hours.get(verdict, 0.0) + accepted
+        rights_source = source_hours_by_rights_verdict.setdefault(status, {})
+        rights_accepted = accepted_hours_by_rights_verdict.setdefault(status, {})
+        rights_source[verdict] = rights_source.get(verdict, 0.0) + source
+        rights_accepted[verdict] = rights_accepted.get(verdict, 0.0) + accepted
+        if row.get("caption_asr_start_delta") is not None:
+            deltas_by_verdict.setdefault(verdict, []).append(abs(float(row["caption_asr_start_delta"])))
+        if row.get("core_mismatch") is not None:
+            mismatch_by_verdict.setdefault(verdict, []).append(float(row["core_mismatch"]))
+    total_accepted = sum(accepted_hours.values())
+    pass_accepted = accepted_hours.get("pass", 0.0)
+    pass_flag_accepted = pass_accepted + accepted_hours.get("flag", 0.0)
+    scored_accepted = sum(value for verdict, value in accepted_hours.items() if verdict != "no_media")
+    return {
+        "rows": len(asr_rows),
+        "joined_rows": joined,
+        "verdict_counts": verdict_counts,
+        "verdict_counts_by_rights": by_rights,
+        "verdict_counts_by_category": by_category,
+        "asset_level_source_hours_by_verdict": source_hours,
+        "asset_level_accepted_hours_by_verdict": accepted_hours,
+        "asset_level_source_hours_by_rights_verdict": source_hours_by_rights_verdict,
+        "asset_level_accepted_hours_by_rights_verdict": accepted_hours_by_rights_verdict,
+        "accepted_hour_weighted_pass_fraction": pass_accepted / total_accepted if total_accepted else None,
+        "accepted_hour_weighted_pass_or_flag_fraction": pass_flag_accepted / total_accepted if total_accepted else None,
+        "scored_accepted_hour_weighted_pass_fraction": pass_accepted / scored_accepted if scored_accepted else None,
+        "scored_accepted_hour_weighted_pass_or_flag_fraction": pass_flag_accepted / scored_accepted if scored_accepted else None,
+        "caption_asr_start_delta_abs_median_by_verdict": {
+            verdict: percentile(values, 0.5) for verdict, values in sorted(deltas_by_verdict.items())
+        },
+        "core_mismatch_median_by_verdict": {
+            verdict: percentile(values, 0.5) for verdict, values in sorted(mismatch_by_verdict.items())
+        },
+        "breakdown_note": "one ASR-checked caption window per asset; verdict-hour weighting assumes that window represents its asset",
+    }
+
+
 def bootstrap_yield(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
                     iterations: int = 2000, seed: int = 20261230) -> dict[str, Any]:
     """Percentile bootstrap intervals for ratio estimators over sampled assets.
@@ -965,6 +1038,70 @@ def catalog_extrapolation(assets: list[dict[str, Any]], measured: list[dict[str,
     }
 
 
+def asr_adjusted_catalog_extrapolation(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
+                                       asr_rows: list[dict[str, Any]], catalog_urls: int,
+                                       iterations: int = 2000, seed: int = 20261230) -> dict[str, Any]:
+    """Scale accepted hours after applying the one-window ASR verdict as an asset filter.
+
+    This is deliberately stricter than the raw catalog extrapolation. It counts only
+    captioned candidate or review assets whose checked window passed, or passed/was flagged
+    in the looser scenario. Because only one window per asset was checked, the result is a
+    bounded scale estimate under an asset-level verdict assumption, not a validated harvest
+    promise.
+    """
+    verdicts = {str(row.get("asset_id")): str(row.get("verdict") or "unknown") for row in asr_rows}
+    reasons = {str(row.get("asset_id")): set(row.get("reasons") or []) for row in asr_rows}
+    measured_by_id = latest_rows(measured)
+    rows = []
+    for asset in assets:
+        if asset.get("fetch_error"):
+            continue
+        asset_id = str(asset.get("asset_id"))
+        status = asset.get("rights_status")
+        verdict = verdicts.get(asset_id)
+        accepted = float(measured_by_id.get(asset_id, {}).get("accepted_seconds") or 0.0)
+        repairable_boundary = verdict == "flag" and reasons.get(asset_id, set()) == {"boundary"}
+        candidate_pass = accepted if status == "candidate" and verdict == "pass" else 0.0
+        candidate_pass_boundary = accepted if status == "candidate" and (verdict == "pass" or repairable_boundary) else 0.0
+        candidate_pass_flag = accepted if status == "candidate" and verdict in {"pass", "flag"} else 0.0
+        potential_pass = accepted if status in {"candidate", "review"} and verdict == "pass" else 0.0
+        potential_pass_boundary = accepted if status in {"candidate", "review"} and (verdict == "pass" or repairable_boundary) else 0.0
+        potential_pass_flag = accepted if status in {"candidate", "review"} and verdict in {"pass", "flag"} else 0.0
+        rows.append({
+            "candidate_pass": candidate_pass,
+            "candidate_pass_boundary": candidate_pass_boundary,
+            "candidate_pass_flag": candidate_pass_flag,
+            "potential_pass": potential_pass,
+            "potential_pass_boundary": potential_pass_boundary,
+            "potential_pass_flag": potential_pass_flag,
+        })
+    if not rows or not catalog_urls:
+        return {}
+    rng = random.Random(seed)
+    keys = ("candidate_pass", "candidate_pass_boundary", "candidate_pass_flag",
+            "potential_pass", "potential_pass_boundary", "potential_pass_flag")
+    values: dict[str, list[float]] = {key: [] for key in keys}
+    scale = catalog_urls / len(rows) / 3600
+    for _iteration in range(iterations):
+        totals = dict.fromkeys(keys, 0.0)
+        for _ in range(len(rows)):
+            row = rows[rng.randrange(len(rows))]
+            for key in keys:
+                totals[key] += row[key]
+        for key in keys:
+            values[key].append(totals[key] * scale)
+    point_scale = catalog_urls / len(rows) / 3600
+    result: dict[str, Any] = {
+        "catalog_video_urls": catalog_urls,
+        "extrapolation_note": "asset-level ASR verdict assumption over one checked window per asset; not a validated harvest promise",
+    }
+    for key in keys:
+        result[f"estimated_{key}_accepted_hours"] = sum(row[key] for row in rows) * point_scale
+        result[f"{key}_accepted_hours_p2_5"] = percentile(values[key], 0.025)
+        result[f"{key}_accepted_hours_p97_5"] = percentile(values[key], 0.975)
+    return result
+
+
 def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
     assets = read_jsonl(work / "assets.jsonl")
     measured = read_jsonl(work / "measured.jsonl")
@@ -975,11 +1112,19 @@ def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
             result[name.removesuffix(".json").replace("-", "_")] = json.loads(path.read_text(encoding="utf-8"))
     result["category_breakdown"] = category_breakdown(assets, measured)
     result["caption_filtered_yield"] = caption_filtered_yield(assets, measured)
+    asr_path = work / "asr.jsonl"
+    asr_rows = read_jsonl(asr_path) if asr_path.exists() else []
+    if asr_rows:
+        result["asr_joined_breakdown"] = asr_joined_breakdown(assets, measured, asr_rows)
     result["bootstrap"] = bootstrap_yield(assets, measured, iterations=bootstrap_iterations)
     catalog_urls = int(result.get("collect_summary", {}).get("catalog_urls") or 0)
     result["catalog_extrapolation"] = catalog_extrapolation(
         assets, measured, catalog_urls, iterations=bootstrap_iterations
     )
+    if asr_rows:
+        result["asr_adjusted_catalog_extrapolation"] = asr_adjusted_catalog_extrapolation(
+            assets, measured, asr_rows, catalog_urls, iterations=bootstrap_iterations
+        )
     return result
 
 

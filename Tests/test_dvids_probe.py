@@ -184,6 +184,47 @@ class ClusterAndSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(result["estimated_candidate_accepted_hours"], 1000.0 / 3600)
         self.assertAlmostEqual(result["estimated_potential_accepted_hours_if_review_cleared"], 4000.0 / 3600)
 
+    def test_asr_joined_breakdown_weights_verdicts_by_accepted_hours(self):
+        assets = [
+            {"asset_id": "1", "category": "Interviews", "length_seconds": 100.0, "rights_status": "candidate"},
+            {"asset_id": "2", "category": "Briefings", "length_seconds": 300.0, "rights_status": "review"},
+        ]
+        measured = [{"asset_id": "1", "accepted_seconds": 10.0}, {"asset_id": "2", "accepted_seconds": 30.0}]
+        rows = [
+            {"asset_id": "1", "verdict": "pass", "caption_asr_start_delta": 0.2, "core_mismatch": 0.1},
+            {"asset_id": "2", "verdict": "reject", "caption_asr_start_delta": 2.0, "core_mismatch": 0.5},
+        ]
+        result = probe.asr_joined_breakdown(assets, measured, rows)
+        self.assertEqual(result["joined_rows"], 2)
+        self.assertEqual(result["verdict_counts"], {"pass": 1, "reject": 1})
+        self.assertAlmostEqual(result["accepted_hour_weighted_pass_fraction"], 0.25)
+        self.assertAlmostEqual(result["accepted_hour_weighted_pass_or_flag_fraction"], 0.25)
+        self.assertEqual(result["verdict_counts_by_rights"]["review"], {"reject": 1})
+        self.assertAlmostEqual(result["asset_level_accepted_hours_by_rights_verdict"]["review"]["reject"], 30.0 / 3600)
+
+    def test_asr_adjusted_catalog_extrapolation_counts_only_verdict_scenarios(self):
+        assets = [
+            {"asset_id": "1", "length_seconds": 100.0, "rights_status": "candidate"},
+            {"asset_id": "2", "length_seconds": 100.0, "rights_status": "candidate"},
+            {"asset_id": "3", "length_seconds": 100.0, "rights_status": "review"},
+        ]
+        measured = [
+            {"asset_id": "1", "accepted_seconds": 10.0},
+            {"asset_id": "2", "accepted_seconds": 20.0},
+            {"asset_id": "3", "accepted_seconds": 30.0},
+        ]
+        rows = [
+            {"asset_id": "1", "verdict": "pass"},
+            {"asset_id": "2", "verdict": "flag", "reasons": ["partial_mismatch"]},
+            {"asset_id": "3", "verdict": "reject"},
+        ]
+        result = probe.asr_adjusted_catalog_extrapolation(assets, measured, rows, catalog_urls=300, iterations=5, seed=1)
+        self.assertAlmostEqual(result["estimated_candidate_pass_accepted_hours"], 1000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_candidate_pass_boundary_accepted_hours"], 1000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_candidate_pass_flag_accepted_hours"], 3000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_potential_pass_accepted_hours"], 1000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_potential_pass_flag_accepted_hours"], 3000.0 / 3600)
+
 
 class AsrSelectionTests(unittest.TestCase):
     def test_select_asr_cases_is_deterministic_and_excludes_rejected_or_uncaptioned_rows(self):

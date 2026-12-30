@@ -1,17 +1,17 @@
 # Status
 
-Updated 2026-12-29.
+Updated 2026-12-30.
 
-## Paused
+## Current position
 
-Model training and data work stopped on 2026-12-27. Nothing is running or queued. What exists is published: three first checkpoints, the data and training code, and the results in [results.md](results.md).
+Model training and data work resumed after the 2026-12-27 pause. Long jobs run through the coordinate queue. What exists is published: three first checkpoints, the data and training code, and the results in [results.md](results.md).
 
 A licence and landscape review on 2026-12-28 reshaped the plan:
 
 - [ARCHITECTURE.md](../../ARCHITECTURE.md) is the map of the whole system, with the two tracks, the licence gate, the pipeline and the metrics.
 - [The leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md) audits every published VSR model's licence chain, checks the ASR teachers, and orders the spike queue with performance measurement first.
 
-The performance spikes in issue #15 are measured. The House clip-level alignment measurement in issue #9 is also measured: the technical gate passes only for the filtered word-level alignment recipe, while the legal acceptance gate remains open. The next effort is the quality-spike order in that plan, starting with S1. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
+The performance spikes in issue #15 are measured. The House clip-level alignment measurement in issue #9 is also measured: the technical gate passes only for the filtered word-level alignment recipe, while the legal acceptance gate remains open. DVIDS has a measured conditional status in issue #10. The active quality spike is S1, the GRID recipe, size and output-unit comparison. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
 
 **Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 government and parliamentary yield, #9 House floor alignment, #3), model (#12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed, and issue #15 is measured. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement.
 
@@ -37,7 +37,7 @@ No German model was trained.
 - **`alisharjeell/SilentWhisper3` is not permissively licensed.** Its card says the Auto-AVSR visual backbone is "research / non-commercial weights". The valuable part is its recipe and its named silent-speech data sources, not its weights.
 - **MultiVSR is a trap.** Its HF card is tagged MIT, but that covers metadata only; the video is unlicensed YouTube fetched separately. Registered research-only. Do not fetch.
 - **The House floor is a training-only candidate.** The owner first closed it, then reopened it after re-reading House Rule V. The rule text names campaign, advertising and sponsored-broadcast restrictions, not machine-learning training or trained weights. S10 measured four session-days and corrected the face-detection artifact. The clip-level technical gate now passes conditionally: 60 of 94 candidate spans passed, 63.8% of sampled caption seconds, with interior midpoint residual maximum 0.489 seconds after caption-lag calibration. Bare caption cutting and naive CREC interpolation remain rejected. No House clip enters training until written clarification or an explicit owner risk decision is recorded, and no House media or derived clips are redistributed or used as public examples.
-- **The government-source licence pass changed S3.** DVIDS is the next English measurement because commercial use is expressly authorised, subject to per-asset screening, the non-endorsement disclaimer and caption confirmation. Casa Rosada is downgraded from accepted to written-clarification required because its sampled YouTube press-conference video has no CC marker. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material are conditional sources. Congreso video, Senado video, Alþingi video and Câmara video need written clarification or a lawful access path. Clarification drafts for those leads, Casa Rosada and the US House are prepared in the local Drafts mailbox but unsent. See [the licence-resolution note](../research/2026-12-29-licence-resolution.md) and [the contact-route note](../research/2026-12-29-clarification-contacts.md).
+- **The government-source licence pass changed S3, and DVIDS is now measured.** The 2026-12-30 bounded probe in [the DVIDS yield report](../research/2026-12-30-dvids-yield-probe.md) found a promising but conditional source: raw candidate caption-face yield 0.0654 across all sampled source hours, 0.434 within captioned candidate source hours, speaking-face yield 0.533 on candidate windows, and a rough strict-pass catalog extrapolation near 1,475 hours. Captions are mostly unreviewed, caption licence coverage is unresolved, clip-level validation is mandatory, and speaker hours are concentrated in long briefings. Casa Rosada is downgraded from accepted to written-clarification required because its sampled YouTube press-conference video has no CC marker. Palazzo Chigi, EU-owned EC Audiovisual files and exclusively VOA-produced material are conditional sources. Congreso video, Senado video, Alþingi video and Câmara video need written clarification or a lawful access path. Clarification drafts for those leads, Casa Rosada and the US House are prepared in the local Drafts mailbox but unsent. See [the licence-resolution note](../research/2026-12-29-licence-resolution.md) and [the contact-route note](../research/2026-12-29-clarification-contacts.md).
 - **The dataset-release goal is closed.** The model card and paper will list the datasets used with attribution. There is no ZONOS3-style partition, redistributable corpus or reconstruction package.
 - **GRID is training data.** It remains too small and closed-vocabulary to prove shipping quality, but it is now the controlled training bed for architecture, modality and performance work. Every GRID clip is audiovisual at the source; `ops/vsr_train/grid_modality.py` writes explicit video, audio and audiovisual training-view manifests.
 - **The performance spikes are measured.** The sustained small-GRID baseline is about 3.1 s/step after thermal ramp-up. Fused AdamW is faster as an optimizer on both direct parameter sets and is now the default, although the small-model whole-step gain is below measurement noise. Activation checkpointing cuts forward live memory by 73.0% and peak driver memory by 19.9% at about 1.14x step cost, so it is an opt-in memory lever rather than a default. Details and artifacts are in [training.md](training.md).
@@ -50,9 +50,10 @@ No German model was trained.
 2. Reconcile the English hour count, which differs between the decision log and the dataset manifest ([data.md](data.md)).
 3. If the prepared GRID tree is refreshed, run `ops/vsr_train/grid_prepare.py` and then `ops/vsr_train/grid_modality.py`. The existing tree already has modality manifests from the first scan.
 4. House S10 clip-level alignment is measured. Do not use House floor data for training unless written clarification or an explicit owner risk decision is recorded, and then only through the filtered word-level alignment recipe.
-5. Finish the GRID comparison, which stopped after one scored run ([training.md](training.md)).
-6. Run the permissive-init comparison, then build the English held-out set and score the app's current English model on it.
-7. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
-8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there.
+5. Finish the GRID comparison, which is running in the coordinate queue after the MPS smoke fix.
+6. Continue issue #10 with the DVIDS recut-validation spike and measure Palazzo Chigi, the EC Audiovisual Service and VOA under their per-item filters.
+7. Run the permissive-init comparison, then build the English held-out set and score the app's current English model on it.
+8. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
+9. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there.
 
 `roadmap.md` does not reflect this direction.
