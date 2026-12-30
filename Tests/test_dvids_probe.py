@@ -135,6 +135,32 @@ class ClusterAndSummaryTests(unittest.TestCase):
         self.assertEqual(probe.percentile([0.8571], 0.5), 0.8571)
         self.assertEqual(probe.percentile([0.8571], 0.9), 0.8571)
 
+    def test_category_breakdown_separates_candidate_and_review_yield(self):
+        assets = [
+            {"asset_id": "1", "category": "Briefings", "length_seconds": 100.0, "caption_present": True, "rights_status": "candidate"},
+            {"asset_id": "2", "category": "Briefings", "length_seconds": 100.0, "caption_present": True, "rights_status": "review"},
+        ]
+        measured = [
+            {"asset_id": "1", "window_seconds": 50.0, "face_frames": 5, "one_face_fraction": 0.5, "accepted_seconds": 25.0},
+            {"asset_id": "2", "window_seconds": 80.0, "face_frames": 5, "one_face_fraction": 0.5, "accepted_seconds": 40.0},
+        ]
+        rows = probe.category_breakdown(assets, measured)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["category"], "Briefings")
+        self.assertAlmostEqual(rows[0]["candidate_data_yield_fraction"], 0.125)
+        self.assertAlmostEqual(rows[0]["potential_data_yield_fraction_if_review_cleared"], 0.325)
+
+    def test_bootstrap_yield_returns_deterministic_interval_endpoints(self):
+        assets = [
+            {"asset_id": str(i), "length_seconds": 100.0, "rights_status": "candidate" if i == 1 else "review"}
+            for i in range(1, 5)
+        ]
+        measured = [{"asset_id": "1", "accepted_seconds": 25.0}, {"asset_id": "2", "accepted_seconds": 25.0}]
+        first = probe.bootstrap_yield(assets, measured, iterations=20, seed=4)
+        second = probe.bootstrap_yield(assets, measured, iterations=20, seed=4)
+        self.assertEqual(first, second)
+        self.assertLessEqual(first["candidate_data_yield_fraction_p2_5"], first["candidate_data_yield_fraction_p97_5"])
+
 
 class AsrSelectionTests(unittest.TestCase):
     def test_select_asr_cases_is_deterministic_and_excludes_rejected_or_uncaptioned_rows(self):

@@ -751,6 +751,139 @@ def asr_probe(args: argparse.Namespace) -> int:
         shutil.rmtree(args.work_dir / "asr-scratch", ignore_errors=True)
 
 
+def latest_rows(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Rows keyed by asset id, with later duplicate measurements winning."""
+    latest: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        asset_id = row.get("asset_id")
+        if asset_id is not None:
+            latest[str(asset_id)] = row
+    return latest
+
+
+def category_breakdown(assets: list[dict[str, Any]], measured: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Asset-count and source-hour weighted measurement breakdown by DVIDS category."""
+    measured_by_id = latest_rows(measured)
+    grouped: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        if asset.get("fetch_error"):
+            continue
+        category = str(asset.get("category") or "uncategorized")
+        row = measured_by_id.get(str(asset.get("asset_id")), {})
+        status = str(asset.get("rights_status") or "error")
+        source = float(asset.get("length_seconds") or 0.0)
+        windows = float(row.get("window_seconds") or 0.0)
+        accepted = float(row.get("accepted_seconds") or 0.0)
+        one_face = windows * float(row.get("one_face_fraction") or 0.0) if row.get("face_frames") else 0.0
+        measured_windows = windows if row.get("face_frames") else 0.0
+        item = grouped.setdefault(category, {
+            "assets": 0, "source_seconds": 0.0, "captioned_assets": 0,
+            "candidate_assets": 0, "review_assets": 0, "reject_assets": 0,
+            "candidate_accepted_seconds": 0.0, "review_accepted_seconds": 0.0,
+            "window_seconds": 0.0, "measured_window_seconds": 0.0, "one_face_seconds": 0.0,
+        })
+        item["assets"] += 1
+        item["source_seconds"] += source
+        item["captioned_assets"] += bool(asset.get("caption_present"))
+        item[f"{status}_assets"] = item.get(f"{status}_assets", 0) + 1
+        if status == "candidate":
+            item["candidate_accepted_seconds"] += accepted
+        elif status == "review":
+            item["review_accepted_seconds"] += accepted
+        item["window_seconds"] += windows
+        item["measured_window_seconds"] += measured_windows
+        item["one_face_seconds"] += one_face
+    rows = []
+    for category, item in grouped.items():
+        source = item["source_seconds"]
+        potential = item["candidate_accepted_seconds"] + item["review_accepted_seconds"]
+        rows.append({
+            "category": category,
+            "assets": int(item["assets"]),
+            "source_hours": source / 3600,
+            "captioned_assets": int(item["captioned_assets"]),
+            "candidate_assets": int(item.get("candidate_assets", 0)),
+            "review_assets": int(item.get("review_assets", 0)),
+            "reject_assets": int(item.get("reject_assets", 0)),
+            "candidate_accepted_hours": item["candidate_accepted_seconds"] / 3600,
+            "review_accepted_hours": item["review_accepted_seconds"] / 3600,
+            "candidate_data_yield_fraction": item["candidate_accepted_seconds"] / source if source else None,
+            "potential_data_yield_fraction_if_review_cleared": potential / source if source else None,
+            "window_hours_before_face": item["window_seconds"] / 3600,
+            "speaking_face_yield_on_measured_windows": (
+                item["one_face_seconds"] / item["measured_window_seconds"]
+                if item["measured_window_seconds"] else None
+            ),
+        })
+    return sorted(rows, key=lambda row: float(row["source_hours"]), reverse=True)
+
+
+def bootstrap_yield(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
+                    iterations: int = 2000, seed: int = 20261230) -> dict[str, Any]:
+    """Percentile bootstrap intervals for ratio estimators over sampled assets.
+
+    This captures asset sampling uncertainty only. It does not capture face-frame sampling,
+    caption correctness, licence-review outcomes or catalog drift.
+    """
+    measured_by_id = latest_rows(measured)
+    rows = []
+    for asset in assets:
+        if asset.get("fetch_error"):
+            continue
+        row = measured_by_id.get(str(asset.get("asset_id")), {})
+        status = asset.get("rights_status")
+        accepted = float(row.get("accepted_seconds") or 0.0)
+        rows.append({
+            "source": float(asset.get("length_seconds") or 0.0),
+            "candidate_accepted": accepted if status == "candidate" else 0.0,
+            "potential_accepted": accepted if status in {"candidate", "review"} else 0.0,
+        })
+    if not rows:
+        return {}
+    rng = random.Random(seed)
+    candidate_values: list[float] = []
+    potential_values: list[float] = []
+    for _iteration in range(iterations):
+        source = candidate = potential = 0.0
+        for _ in range(len(rows)):
+            row = rows[rng.randrange(len(rows))]
+            source += row["source"]
+            candidate += row["candidate_accepted"]
+            potential += row["potential_accepted"]
+        if source:
+            candidate_values.append(candidate / source)
+            potential_values.append(potential / source)
+    return {
+        "bootstrap_iterations": iterations,
+        "candidate_data_yield_fraction_p2_5": percentile(candidate_values, 0.025),
+        "candidate_data_yield_fraction_p97_5": percentile(candidate_values, 0.975),
+        "potential_data_yield_fraction_p2_5": percentile(potential_values, 0.025),
+        "potential_data_yield_fraction_p97_5": percentile(potential_values, 0.975),
+        "bootstrap_note": "asset-resampling uncertainty only; not a licence or measurement-error interval",
+    }
+
+
+def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
+    assets = read_jsonl(work / "assets.jsonl")
+    measured = read_jsonl(work / "measured.jsonl")
+    result: dict[str, Any] = {}
+    for name in ("summary.json", "asr-summary.json", "collect-summary.json", "rescreen-summary.json"):
+        path = work / name
+        if path.exists():
+            result[name.removesuffix(".json").replace("-", "_")] = json.loads(path.read_text(encoding="utf-8"))
+    result["category_breakdown"] = category_breakdown(assets, measured)
+    result["bootstrap"] = bootstrap_yield(assets, measured, iterations=bootstrap_iterations)
+    return result
+
+
+def analyze(args: argparse.Namespace) -> int:
+    result = analysis(args.work_dir, bootstrap_iterations=args.bootstrap_iterations)
+    if args.out:
+        write_json(args.out, result)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
 def media_eligible(asset: dict[str, Any]) -> bool:
     return bool(
         asset.get("rights_status") in {"candidate", "review"}
@@ -872,6 +1005,12 @@ def main() -> None:
     p_asr.add_argument("--pass-at", type=float, default=av.DEFAULT_PASS)
     p_asr.add_argument("--reject-at", type=float, default=av.DEFAULT_REJECT)
     p_asr.set_defaults(func=asr_probe)
+
+    p_analyze = commands.add_parser("analyze")
+    p_analyze.add_argument("work_dir", type=Path)
+    p_analyze.add_argument("--out", type=Path)
+    p_analyze.add_argument("--bootstrap-iterations", type=int, default=2000)
+    p_analyze.set_defaults(func=analyze)
 
     p_report = commands.add_parser("report")
     p_report.add_argument("work_dir", type=Path)
