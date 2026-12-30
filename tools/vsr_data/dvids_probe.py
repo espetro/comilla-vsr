@@ -44,13 +44,15 @@ VIDEO_SITEMAP = re.compile(r"https://www\.dvidshub\.net/sitemap-videos-\d+\.xml"
 LOC = re.compile(r"<loc>(https://www\.dvidshub\.net/video/[^<]+)</loc>")
 TAG = re.compile(r"<[^>]+>")
 
-# Explicit markers that make the per-asset screen fail. This is deliberately narrow:
-# the absence of a marker is not proof that no third-party rights exist.
+# Explicit markers that make the per-asset screen fail. "Courtesy" is not one of them:
+# DVIDS uses it as a credit form for material supplied by a unit. It means the provenance
+# needs review, not automatically that a non-government rights holder made the asset.
 THIRD_PARTY = re.compile(
-    r"(courtesy|getty images|associated press|\bap\b|reuters|agence france|\bafp\b|"
-    r"all rights reserved|used with permission|copyright\s*[©(c])",
+    r"(getty images|associated press|\bap\b|reuters|agence france|\bafp\b|"
+    r"all rights reserved|used with permission|copyright\s*[©(c]|authorized for do.w assistance)",
     re.IGNORECASE,
 )
+EXTERNAL_ENTITY = re.compile(r"(\bnato\b|natochannel|foreign ministry|ministry of defence)", re.IGNORECASE)
 
 # Stable-ish FaceMesh points: eye corners, nose, forehead/chin and face oval sides.
 # They are used only for anonymous same/different clustering inside this probe.
@@ -151,9 +153,15 @@ def rights_screen(asset: dict[str, Any]) -> dict[str, Any]:
     marker = THIRD_PARTY.search(evidence)
     if marker:
         return {"rights_status": "reject", "rights_reason": f"explicit third-party marker: {marker.group(0)}"}
+    production_evidence = " ".join(str(asset.get(key, "")) for key in ("credit", "unit"))
+    external = EXTERNAL_ENTITY.search(production_evidence)
+    if external:
+        return {"rights_status": "reject", "rights_reason": f"non-US or unclear external producer: {external.group(0)}"}
     credit = str(asset.get("credit", ""))
     if credit.lower().startswith("video by") and asset.get("unit"):
         return {"rights_status": "candidate", "rights_reason": "ordinary Video by credit, no explicit third-party marker"}
+    if credit.lower().startswith("courtesy") and asset.get("unit"):
+        return {"rights_status": "review", "rights_reason": "courtesy credit needs provenance review before training use"}
     if credit:
         return {"rights_status": "review", "rights_reason": "unusual credit form"}
     return {"rights_status": "review", "rights_reason": "missing production credit"}
@@ -395,6 +403,13 @@ def append_jsonl(path: Path, row: dict[str, Any]) -> None:
         out.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    tmp.replace(path)
+
+
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -466,7 +481,7 @@ def measure_one(asset: dict[str, Any], args: argparse.Namespace) -> dict[str, An
         row.update(caption_stats(cues, asset.get("length_seconds")))
         row["caption_fetch"] = "ok"
         duration = float(asset.get("length_seconds") or 0.0)
-        eligible = asset.get("rights_status") == "candidate" and duration > 0 and asset.get("mp4_url")
+        eligible = asset.get("rights_status") in {"candidate", "review"} and duration > 0 and asset.get("mp4_url")
         row["probe_eligible"] = bool(eligible)
         if eligible and not args.no_media:
             times = caption_sample_times(cues, duration, args.frames_per_asset)
@@ -486,14 +501,17 @@ def summarize(work: Path) -> dict[str, Any]:
     measured = {row.get("asset_id"): row for row in read_jsonl(work / "measured.jsonl")}
     source_seconds = sum(float(row.get("length_seconds") or 0.0) for row in assets if not row.get("fetch_error"))
     rights_counts: dict[str, int] = {}
-    accepted_seconds = caption_candidate_windows = measured_candidate_windows = 0.0
-    face_weighted = 0.0
+    windows_by_status: dict[str, float] = {}
+    measured_windows_by_status: dict[str, float] = {}
+    face_weighted_by_status: dict[str, float] = {}
+    accepted_by_status: dict[str, float] = {}
     cue_durations: list[float] = []
     caption_coverages: list[float] = []
     end_deltas: list[float] = []
     caption_ok = caption_errors = 0
     for asset in assets:
-        rights_counts[asset.get("rights_status", "error")] = rights_counts.get(asset.get("rights_status", "error"), 0) + 1
+        status = asset.get("rights_status", "error")
+        rights_counts[status] = rights_counts.get(status, 0) + 1
         row = measured.get(asset.get("asset_id"))
         if not row:
             continue
@@ -505,18 +523,26 @@ def summarize(work: Path) -> dict[str, Any]:
                 end_deltas.append(abs(row["caption_end_delta"]))
         else:
             caption_errors += 1
-        if asset.get("rights_status") == "candidate":
-            windows = float(row.get("window_seconds") or 0.0)
-            caption_candidate_windows += windows
-            if row.get("face_frames"):
-                measured_candidate_windows += windows
-                face_weighted += windows * float(row.get("one_face_fraction") or 0.0)
-                accepted_seconds += float(row.get("accepted_seconds") or 0.0)
+        windows = float(row.get("window_seconds") or 0.0)
+        windows_by_status[status] = windows_by_status.get(status, 0.0) + windows
+        if row.get("face_frames"):
+            measured_windows_by_status[status] = measured_windows_by_status.get(status, 0.0) + windows
+            face = windows * float(row.get("one_face_fraction") or 0.0)
+            face_weighted_by_status[status] = face_weighted_by_status.get(status, 0.0) + face
+            accepted_by_status[status] = accepted_by_status.get(status, 0.0) + float(row.get("accepted_seconds") or 0.0)
         if row.get("cue_duration_median") is not None:
             cue_durations.append(float(row["cue_duration_median"]))
     caption_count = sum(1 for row in assets if row.get("caption_present"))
     reviewed_count = sum(1 for row in assets if row.get("caption_reviewed"))
     media_measured = sum(1 for row in measured.values() if row.get("face_frames"))
+    candidate_accepted = accepted_by_status.get("candidate", 0.0)
+    review_accepted = accepted_by_status.get("review", 0.0)
+    potential_accepted = candidate_accepted + review_accepted
+    candidate_windows = windows_by_status.get("candidate", 0.0)
+    review_windows = windows_by_status.get("review", 0.0)
+    candidate_measured_windows = measured_windows_by_status.get("candidate", 0.0)
+    all_measured_windows = sum(measured_windows_by_status.values())
+    all_face_weighted = sum(face_weighted_by_status.values())
     result = {
         "sample_assets": len(assets),
         "metadata_errors": sum(1 for row in assets if row.get("fetch_error")),
@@ -532,25 +558,62 @@ def summarize(work: Path) -> dict[str, Any]:
         "caption_coverage_median": percentile(caption_coverages, 0.5),
         "caption_end_delta_abs_median": percentile(end_deltas, 0.5),
         "asset_cue_duration_median_median": percentile(cue_durations, 0.5),
-        "candidate_window_hours_before_face": caption_candidate_windows / 3600,
-        "accepted_hours": accepted_seconds / 3600,
-        "accepted_minutes_per_source_hour": accepted_seconds / source_seconds * 60 if source_seconds else 0.0,
-        "data_yield_fraction": accepted_seconds / source_seconds if source_seconds else 0.0,
-        "speaking_face_yield_on_candidate_windows": face_weighted / measured_candidate_windows if measured_candidate_windows else None,
+        "candidate_window_hours_before_face": candidate_windows / 3600,
+        "review_window_hours_before_face": review_windows / 3600,
+        "accepted_hours": candidate_accepted / 3600,
+        "accepted_minutes_per_source_hour": candidate_accepted / source_seconds * 60 if source_seconds else 0.0,
+        "data_yield_fraction": candidate_accepted / source_seconds if source_seconds else 0.0,
+        "review_accepted_hours": review_accepted / 3600,
+        "potential_accepted_hours_if_review_cleared": potential_accepted / 3600,
+        "potential_minutes_per_source_hour_if_review_cleared": potential_accepted / source_seconds * 60 if source_seconds else 0.0,
+        "potential_data_yield_fraction_if_review_cleared": potential_accepted / source_seconds if source_seconds else 0.0,
+        "speaking_face_yield_on_candidate_windows": (
+            face_weighted_by_status.get("candidate", 0.0) / candidate_measured_windows
+            if candidate_measured_windows else None
+        ),
+        "speaking_face_yield_on_measured_windows": all_face_weighted / all_measured_windows if all_measured_windows else None,
     }
     return result
+
+
+def media_eligible(asset: dict[str, Any]) -> bool:
+    return bool(
+        asset.get("rights_status") in {"candidate", "review"}
+        and asset.get("length_seconds")
+        and asset.get("mp4_url")
+    )
+
+
+def rescreen(args: argparse.Namespace) -> int:
+    rows = read_jsonl(args.work_dir / "assets.jsonl")
+    for row in rows:
+        if not row.get("fetch_error"):
+            row.update(rights_screen(row))
+    write_jsonl(args.work_dir / "assets.jsonl", rows)
+    counts: dict[str, int] = {}
+    for row in rows:
+        status = row.get("rights_status", "error")
+        counts[status] = counts.get(status, 0) + 1
+    write_json(args.work_dir / "rescreen-summary.json", {"assets": len(rows), "rights_counts": counts})
+    print(json.dumps({"assets": len(rows), "rights_counts": counts}, sort_keys=True))
+    return 0
 
 
 def measure(args: argparse.Namespace) -> int:
     work = args.work_dir
     assets = [row for row in read_jsonl(work / "assets.jsonl") if row.get("caption_present") and not row.get("fetch_error")]
-    done = {row.get("asset_id") for row in read_jsonl(work / "measured.jsonl")}
+    existing_rows = read_jsonl(work / "measured.jsonl")
+    existing = {row.get("asset_id"): row for row in existing_rows}
     representatives: list[tuple[Any, float]] = []
-    for row in read_jsonl(work / "measured.jsonl"):
-        # Existing rows deliberately do not carry shape vectors. Speaker spread is only
-        # computed for the current complete measurement pass.
-        pass
-    todo = [asset for asset in assets if asset.get("asset_id") not in done or args.refresh]
+    todo = []
+    for asset in assets:
+        row = existing.get(asset.get("asset_id"))
+        missing = row is None
+        now_media_eligible = media_eligible(asset)
+        media_missing = now_media_eligible and row is not None and not row.get("face_frames")
+        transient_error = row is not None and row.get("measure_error")
+        if args.refresh or missing or media_missing or transient_error:
+            todo.append(asset)
     if args.max_assets:
         todo = todo[:args.max_assets]
 
@@ -608,6 +671,10 @@ def main() -> None:
     p_collect.add_argument("--refresh-sitemaps", action="store_true")
     p_collect.add_argument("--refresh-assets", action="store_true")
     p_collect.set_defaults(func=collect)
+
+    p_rescreen = commands.add_parser("rescreen")
+    p_rescreen.add_argument("work_dir", type=Path)
+    p_rescreen.set_defaults(func=rescreen)
 
     p_measure = commands.add_parser("measure")
     p_measure.add_argument("work_dir", type=Path)

@@ -63,11 +63,11 @@ class AssetParsingTests(unittest.TestCase):
                                   "https://www.dvidshub.net/video/123/x")
         self.assertTrue(asset["caption_reviewed"])
 
-    def test_courtesy_credit_is_rejected_by_the_first_pass_screen(self):
+    def test_courtesy_credit_needs_review_rather_than_automatic_rejection(self):
         page = PAGE.replace("Video by Airman Example", "Courtesy Video")
         asset = probe.parse_asset(page, "https://www.dvidshub.net/video/123/x")
-        self.assertEqual(asset["rights_status"], "reject")
-        self.assertIn("third-party", asset["rights_reason"])
+        self.assertEqual(asset["rights_status"], "review")
+        self.assertIn("provenance review", asset["rights_reason"])
 
     def test_missing_credit_needs_review(self):
         page = PAGE.replace("<h3>Video by Airman Example</h3>", "")
