@@ -20,13 +20,13 @@ How work is dispatched across sessions. **GitHub issues are the source of truth 
 
 | Issue | What | Status |
 |---|---|---|
-| #10 | Measure DVIDS and conditional government-source yield; resolve written-clarification video leads (S3) | not started, licence pass and clarification drafts done |
+| #10 | Measure DVIDS and conditional government-source yield; resolve written-clarification video leads (S3) | DVIDS measured as conditional; recut-validation and Palazzo/EC/VOA measurement pending |
 | #9 | Measure House floor training-only yield and CREC alignment (S10) | technical measurement done, written clarification or owner risk decision pending |
 | #3 | Data wanted: openly licensed video | open, standing call |
 | #1 | YouTube acceptability | open, supplementary not primary |
 | #16 | GRID modality preprocessing and training-view manifests | done, issue closed |
 
-The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. GRID is the controlled training bed for architecture, modality and performance work. Open-vocabulary scale still has to come from accepted real video, consented capture, synthetic data, DVIDS if its per-asset and caption controls pass, and possibly the House floor if its use-rights gate passes; its technical clip-alignment gate has a conditional pass.
+The English model needs roughly 400 hours to escape the memorisation regime. YouTube-Commons has a measured ~200h ceiling, so it cannot get there alone. GRID is the controlled training bed for architecture, modality and performance work. Open-vocabulary scale still has to come from accepted real video, consented capture, synthetic data, DVIDS if its per-asset and caption controls pass, and possibly the House floor if its use-rights gate passes; its technical clip-alignment gate has a conditional pass. The DVIDS probe suggests enough conditional English scale to keep pursuing, but not accepted training data yet.
 
 ### Model
 

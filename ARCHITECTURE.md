@@ -50,7 +50,7 @@ flowchart TB
         direction LR
         M1[YouTube-Commons<br/>index of CC BY videos]
         M2[Internet Archive<br/>gov.* public domain]
-        M3[VOA / Casa Rosada<br/>Palazzo Chigi / EC]
+        M3[DVIDS / VOA<br/>Palazzo Chigi / EC]
         M4[GRID / AMI<br/>controlled training]
     end
     subgraph CLEAN["2. Cleaning — crop the mouth, check the truth"]

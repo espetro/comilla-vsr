@@ -1,0 +1,364 @@
+{
+  "asr_adjusted_catalog_extrapolation": {
+    "candidate_pass_accepted_hours_p2_5": 513.7890767128689,
+    "candidate_pass_accepted_hours_p97_5": 2786.1708083587882,
+    "candidate_pass_boundary_accepted_hours_p2_5": 760.3558951773219,
+    "candidate_pass_boundary_accepted_hours_p97_5": 10364.156899512072,
+    "candidate_pass_flag_accepted_hours_p2_5": 1021.6802152077476,
+    "candidate_pass_flag_accepted_hours_p97_5": 10693.911699821427,
+    "catalog_video_urls": 642633,
+    "estimated_candidate_pass_accepted_hours": 1475.3029539453125,
+    "estimated_candidate_pass_boundary_accepted_hours": 4267.541851368922,
+    "estimated_candidate_pass_flag_accepted_hours": 4563.620688196178,
+    "estimated_potential_pass_accepted_hours": 2128.6853668784725,
+    "estimated_potential_pass_boundary_accepted_hours": 11956.39615542971,
+    "estimated_potential_pass_flag_accepted_hours": 14290.372642386308,
+    "extrapolation_note": "asset-level ASR verdict assumption over one checked window per asset; not a validated harvest promise",
+    "potential_pass_accepted_hours_p2_5": 889.2241217437064,
+    "potential_pass_accepted_hours_p97_5": 3825.5363869271455,
+    "potential_pass_boundary_accepted_hours_p2_5": 1989.465147357248,
+    "potential_pass_boundary_accepted_hours_p97_5": 25265.309361549724,
+    "potential_pass_flag_accepted_hours_p2_5": 4252.267086951803,
+    "potential_pass_flag_accepted_hours_p97_5": 27450.06861824342
+  },
+  "asr_joined_breakdown": {
+    "accepted_hour_weighted_pass_fraction": 0.12033419379150903,
+    "accepted_hour_weighted_pass_or_flag_fraction": 0.8078321473236146,
+    "asset_level_accepted_hours_by_rights_verdict": {
+      "candidate": {
+        "flag": 0.5766870486111109,
+        "pass": 0.27548593749999994,
+        "reject": 0.0516592361111111
+      },
+      "review": {
+        "flag": 1.6942863888888935,
+        "pass": 0.1220072569444445,
+        "reject": 0.5831180555555547
+      }
+    },
+    "asset_level_accepted_hours_by_verdict": {
+      "flag": 2.270973437500004,
+      "pass": 0.3974931944444444,
+      "reject": 0.6347772916666657
+    },
+    "asset_level_source_hours_by_rights_verdict": {
+      "candidate": {
+        "flag": 0.8880555555555555,
+        "pass": 0.9486111111111112,
+        "reject": 0.19333333333333333
+      },
+      "review": {
+        "flag": 4.532222222222222,
+        "pass": 1.8883333333333332,
+        "reject": 1.1111111111111112
+      }
+    },
+    "asset_level_source_hours_by_verdict": {
+      "flag": 5.420277777777778,
+      "pass": 2.8369444444444447,
+      "reject": 1.3044444444444445
+    },
+    "breakdown_note": "one ASR-checked caption window per asset; verdict-hour weighting assumes that window represents its asset",
+    "caption_asr_start_delta_abs_median_by_verdict": {
+      "flag": 0.1500000000000091,
+      "pass": 0.16,
+      "reject": 0.20999999999999885
+    },
+    "core_mismatch_median_by_verdict": {
+      "flag": 0.1667,
+      "pass": 0.04825,
+      "reject": 0.5238
+    },
+    "joined_rows": 56,
+    "rows": 56,
+    "scored_accepted_hour_weighted_pass_fraction": 0.12033419379150903,
+    "scored_accepted_hour_weighted_pass_or_flag_fraction": 0.8078321473236146,
+    "verdict_counts": {
+      "flag": 17,
+      "pass": 26,
+      "reject": 13
+    },
+    "verdict_counts_by_category": {
+      "Briefings": {
+        "flag": 6,
+        "pass": 2,
+        "reject": 1
+      },
+      "Greetings": {
+        "flag": 2,
+        "pass": 8
+      },
+      "Interviews": {
+        "flag": 1,
+        "pass": 2
+      },
+      "Newscasts": {
+        "pass": 2,
+        "reject": 7
+      },
+      "PSA": {
+        "pass": 1
+      },
+      "Package": {
+        "flag": 6,
+        "pass": 4,
+        "reject": 5
+      },
+      "Series": {
+        "pass": 2
+      },
+      "Video Productions": {
+        "flag": 2,
+        "pass": 5
+      }
+    },
+    "verdict_counts_by_rights": {
+      "candidate": {
+        "flag": 10,
+        "pass": 17,
+        "reject": 9
+      },
+      "review": {
+        "flag": 7,
+        "pass": 9,
+        "reject": 4
+      }
+    }
+  },
+  "asr_summary": {
+    "asr_method": "local Parakeet TDT 0.6b v3 Q8_0 through transcribe-cli; validation signal only",
+    "caption_asr_start_delta_abs_median": 0.16,
+    "caption_asr_start_delta_abs_p90": 0.48,
+    "cases_selected": 56,
+    "core_mismatch_median": 0.13335,
+    "core_mismatch_p90": 0.53335,
+    "mismatch_median": 0.1489,
+    "rows": 56,
+    "sample_assets_requested": 100,
+    "token_f1_median": 0.8753500000000001,
+    "verdict_counts": {
+      "flag": 17,
+      "pass": 26,
+      "reject": 13
+    }
+  },
+  "bootstrap": {
+    "bootstrap_iterations": 2000,
+    "bootstrap_note": "asset-resampling uncertainty only; not a licence or measurement-error interval",
+    "candidate_data_yield_fraction_p2_5": 0.01640719141995908,
+    "candidate_data_yield_fraction_p97_5": 0.1632757246980151,
+    "potential_data_yield_fraction_p2_5": 0.10783813827692836,
+    "potential_data_yield_fraction_p97_5": 0.405455199747018
+  },
+  "caption_filtered_yield": {
+    "candidate_captioned_source_hours": 2.0841666666666665,
+    "candidate_minutes_per_captioned_candidate_source_hour": 26.019960015993593,
+    "candidate_yield_among_all_captioned_assets": 0.09399416471675763,
+    "candidate_yield_among_captioned_candidate_assets": 0.4336660002665599,
+    "captioned_source_hours": 9.615833333333333,
+    "potential_minutes_per_captioned_candidate_review_source_hour": 20.61128022358959,
+    "potential_yield_among_captioned_candidate_review_assets": 0.34352133705982646,
+    "review_captioned_source_hours": 7.531666666666666
+  },
+  "catalog_extrapolation": {
+    "candidate_accepted_hours_p2_5": 1292.6153293112197,
+    "candidate_accepted_hours_p97_5": 10981.037032851746,
+    "catalog_source_hours_p2_5": 44214.45202934028,
+    "catalog_source_hours_p97_5": 107230.86550017359,
+    "catalog_video_urls": 642633,
+    "estimated_candidate_accepted_hours": 4840.2701038611085,
+    "estimated_catalog_source_hours": 73975.68624305555,
+    "estimated_potential_accepted_hours_if_review_cleared": 17689.779603016512,
+    "extrapolation_note": "random-sitemap scaling only; not a licence, caption-quality or face-measurement interval",
+    "potential_accepted_hours_p2_5": 7087.44129736002,
+    "potential_accepted_hours_p97_5": 31449.661660460893
+  },
+  "category_breakdown": [
+    {
+      "assets": 10,
+      "candidate_accepted_hours": 0.5128865972222219,
+      "candidate_assets": 2,
+      "candidate_data_yield_fraction": 0.0638425970747899,
+      "captioned_assets": 9,
+      "category": "Briefings",
+      "potential_data_yield_fraction_if_review_cleared": 0.3188784015075556,
+      "reject_assets": 1,
+      "review_accepted_hours": 2.0488584722222267,
+      "review_assets": 7,
+      "source_hours": 8.033611111111112,
+      "speaking_face_yield_on_measured_windows": 0.36584484146990387,
+      "window_hours_before_face": 7.002271944444486
+    },
+    {
+      "assets": 37,
+      "candidate_accepted_hours": 0.0,
+      "candidate_assets": 26,
+      "candidate_data_yield_fraction": 0.0,
+      "captioned_assets": 0,
+      "category": "B-Roll",
+      "potential_data_yield_fraction_if_review_cleared": 0.0,
+      "reject_assets": 3,
+      "review_accepted_hours": 0.0,
+      "review_assets": 8,
+      "source_hours": 3.0708333333333333,
+      "speaking_face_yield_on_measured_windows": null,
+      "window_hours_before_face": 0.0
+    },
+    {
+      "assets": 20,
+      "candidate_accepted_hours": 0.20973499999999998,
+      "candidate_assets": 19,
+      "candidate_data_yield_fraction": 0.29773107255520503,
+      "captioned_assets": 16,
+      "category": "Package",
+      "potential_data_yield_fraction_if_review_cleared": 0.29773107255520503,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.0,
+      "review_assets": 1,
+      "source_hours": 0.7044444444444444,
+      "speaking_face_yield_on_measured_windows": 0.48905712292592507,
+      "window_hours_before_face": 0.4288558333333332
+    },
+    {
+      "assets": 11,
+      "candidate_accepted_hours": 0.020045416666666663,
+      "candidate_assets": 4,
+      "candidate_data_yield_fraction": 0.02950265739983646,
+      "captioned_assets": 9,
+      "category": "Newscasts",
+      "potential_data_yield_fraction_if_review_cleared": 0.37614232420277915,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.23552239583333273,
+      "review_assets": 7,
+      "source_hours": 0.6794444444444444,
+      "speaking_face_yield_on_measured_windows": 0.4917502824756088,
+      "window_hours_before_face": 0.5197105555555542
+    },
+    {
+      "assets": 3,
+      "candidate_accepted_hours": 0.007671527777777777,
+      "candidate_assets": 3,
+      "candidate_data_yield_fraction": 0.0135446297204512,
+      "captioned_assets": 2,
+      "category": "Series",
+      "potential_data_yield_fraction_if_review_cleared": 0.0135446297204512,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.0,
+      "review_assets": 0,
+      "source_hours": 0.5663888888888889,
+      "speaking_face_yield_on_measured_windows": 0.42468860525911123,
+      "window_hours_before_face": 0.018063888888888886
+    },
+    {
+      "assets": 6,
+      "candidate_accepted_hours": 0.034973055555555556,
+      "candidate_assets": 3,
+      "candidate_data_yield_fraction": 0.08916643059490086,
+      "captioned_assets": 3,
+      "category": "Interviews",
+      "potential_data_yield_fraction_if_review_cleared": 0.30806444759206814,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.08585666666666672,
+      "review_assets": 3,
+      "source_hours": 0.39222222222222225,
+      "speaking_face_yield_on_measured_windows": 0.9706346355102233,
+      "window_hours_before_face": 0.12448527777777782
+    },
+    {
+      "assets": 8,
+      "candidate_accepted_hours": 0.09731583333333335,
+      "candidate_assets": 8,
+      "candidate_data_yield_fraction": 0.4805720164609054,
+      "captioned_assets": 8,
+      "category": "Video Productions",
+      "potential_data_yield_fraction_if_review_cleared": 0.4805720164609054,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.0,
+      "review_assets": 0,
+      "source_hours": 0.2025,
+      "speaking_face_yield_on_measured_windows": 0.6375791657567155,
+      "window_hours_before_face": 0.15263333333333334
+    },
+    {
+      "assets": 23,
+      "candidate_accepted_hours": 0.00851,
+      "candidate_assets": 6,
+      "candidate_data_yield_fraction": 0.06962727272727273,
+      "captioned_assets": 11,
+      "category": "Greetings",
+      "potential_data_yield_fraction_if_review_cleared": 0.308325,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.029174166666666668,
+      "review_assets": 17,
+      "source_hours": 0.12222222222222222,
+      "speaking_face_yield_on_measured_windows": 0.896939524366781,
+      "window_hours_before_face": 0.042014166666666665
+    },
+    {
+      "assets": 2,
+      "candidate_accepted_hours": 0.012694791666666663,
+      "candidate_assets": 2,
+      "candidate_data_yield_fraction": 0.30265728476821185,
+      "captioned_assets": 2,
+      "category": "PSA",
+      "potential_data_yield_fraction_if_review_cleared": 0.30265728476821185,
+      "reject_assets": 0,
+      "review_accepted_hours": 0.0,
+      "review_assets": 0,
+      "source_hours": 0.041944444444444444,
+      "speaking_face_yield_on_measured_windows": 0.8749999999999999,
+      "window_hours_before_face": 0.01450833333333333
+    }
+  ],
+  "collect_summary": {
+    "caption_present": 60,
+    "catalog_urls": 642633,
+    "metadata_errors": 0,
+    "new_errors": 0,
+    "newly_fetched": 120,
+    "sample_requested": 120,
+    "sample_rows": 120
+  },
+  "rescreen_summary": {
+    "assets": 120,
+    "rights_counts": {
+      "candidate": 73,
+      "reject": 4,
+      "review": 43
+    }
+  },
+  "summary": {
+    "accepted_hours": 0.9038322222222219,
+    "accepted_minutes_per_source_hour": 3.925833216030886,
+    "asset_cue_duration_median_median": 2.166999999999973,
+    "candidate_window_hours_before_face": 1.6946708333333314,
+    "caption_coverage_median": 0.8552883239171377,
+    "caption_end_delta_abs_median": 2.5500000000000007,
+    "caption_fetch_errors": 0,
+    "caption_fetch_ok": 60,
+    "caption_present_assets": 60,
+    "caption_present_fraction": 0.5,
+    "caption_reviewed_assets": 1,
+    "caption_reviewed_fraction_among_captioned": 0.016666666666666666,
+    "data_yield_fraction": 0.06543055360051477,
+    "media_measured_assets": 58,
+    "metadata_errors": 0,
+    "potential_accepted_hours_if_review_cleared": 3.303243923611115,
+    "potential_data_yield_fraction_if_review_cleared": 0.23912964517685883,
+    "potential_minutes_per_source_hour_if_review_cleared": 14.34777871061153,
+    "review_accepted_hours": 2.399411701388893,
+    "review_window_hours_before_face": 6.607872500000043,
+    "rights_counts": {
+      "candidate": 73,
+      "reject": 4,
+      "review": 43
+    },
+    "sample_assets": 120,
+    "source_hours": 13.813611111111111,
+    "speaking_face_yield_on_candidate_windows": 0.5333379228840741,
+    "speaking_face_yield_on_measured_windows": 0.39785928130590087,
+    "top_visual_speaker_accepted_share": 0.3015450348239459,
+    "visual_speaker_clusters": 46,
+    "visual_speaker_method": "anonymous normalized FaceMesh shape clustering; approximate and not identification"
+  }
+}
