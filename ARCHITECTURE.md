@@ -56,7 +56,7 @@ flowchart TB
     subgraph CLEAN["2. Cleaning — crop the mouth, check the truth"]
         direction LR
         C1[crop_video.py<br/>MediaPipe landmarks<br/>88x88 gray at 25 fps]
-        C2[asr_validate.py<br/>Parakeet TDT 0.6b v3<br/>CC BY 4.0 teacher]
+        C2[asr_validate.py<br/>Parakeet Ultra<br/>CC BY 4.0 teacher]
         C3[caption check<br/>pass &le; 15%<br/>reject &gt; 30%]
     end
     subgraph PACK["3. Packaging"]

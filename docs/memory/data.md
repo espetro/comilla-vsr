@@ -24,7 +24,7 @@ The known YouTube lists cannot reach 400 h. The deeper pass had at most 116 h of
 
 ## Transcripts
 
-Audio is transcribed with Parakeet TDT 0.6b v3 (CC BY 4.0, keep the attribution), run through parakeet.cpp or audio.cpp. Whisper is too slow for this. Parakeet has no language option and drifts into English on long Spanish audio, so decode windows of 14 s or less and check the language of the output.
+Audio is transcribed with Parakeet Ultra (CC BY 4.0, attribute Moondream and NVIDIA) through `transcribe-cli`; clips checked before 2026-12-30 used Parakeet TDT 0.6b v3. Whisper is too slow for this. Parakeet has no language option and drifts into English on long Spanish audio, so decode windows of 14 s or less and check the language of the output.
 
 Auto captions need checking. In a sample of 218 scored clips, 10.6% should have been rejected. Rolling captions also overhang the clip by about 2 s, which the fetcher now trims.
 

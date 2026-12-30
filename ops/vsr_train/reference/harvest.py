@@ -74,7 +74,7 @@ while active:
         if (data / batch / 'manifest.jsonl').exists():
             stt = root / 'stt' / f'{lang}.jsonl'
             if run(['uv', 'run', 'tools/vsr_data/asr_validate.py', data / batch, '--out', stt, '--resume',
-                    '--asr-bin', ASR / 'transcribe-cli', '--model', ASR / 'parakeet-tdt-0.6b-v3-Q8_0.gguf']):
+                    '--asr-bin', ASR / 'transcribe-cli', '--model', ASR / 'parakeet-ultra-Q8_0.gguf']):
                 print(f'harvest: STT check failed for {lang}', flush=True)
         refused = all('yt-dlp -J failed' in str(r.get('reason', '')) for r in new)
         blocked = blocked + 1 if refused else 0
