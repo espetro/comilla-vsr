@@ -13,6 +13,10 @@ The probe deliberately does not use the API keyless search endpoint or the robot
 asset page, fetches the player caption endpoint named by that page, and range-seeks the
 public MP4 for a small number of caption-time frames. No media is stored.
 
+Speaker-spread aggregates are clustered in memory, so a final report should run
+`measure --refresh` after rights reclassification or probe-parameter changes; otherwise the
+aggregate covers only rows measured in that invocation.
+
 `candidate` in rights_status is not legal acceptance. It means only that the mechanical
 per-asset screen found an ordinary "Video by" credit and no explicit third-party marker.
 DVIDS requires a per-asset rights check before training use, and the licence note still
@@ -26,7 +30,9 @@ import html
 import json
 import random
 import re
+import shutil
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -37,6 +43,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import youtube_fetch as yf  # noqa: E402
+import asr_validate as av  # noqa: E402
 
 USER_AGENT = "comilla-vsr-research/0.1 (+https://github.com/espetro/comilla-vsr)"
 SITEMAP_INDEX = "https://www.dvidshub.net/sitemap.xml"
@@ -198,6 +205,8 @@ def percentile(values: list[float], q: float) -> float | None:
     position = (len(ordered) - 1) * q
     low = int(position)
     high = min(low + 1, len(ordered) - 1)
+    if high == low:
+        return ordered[low]
     return ordered[low] * (high - position) + ordered[high] * (position - low)
 
 
@@ -576,6 +585,172 @@ def summarize(work: Path) -> dict[str, Any]:
     return result
 
 
+def overlapping_cues(cues: list[yf.Cue], window: yf.Window) -> list[yf.Cue]:
+    """Cues contributing speech to a caption window, in time order."""
+    return [cue for cue in sorted(cues, key=lambda c: c.start)
+            if cue.end > window.start + 0.01 and cue.start < window.end - 0.01]
+
+
+def select_asr_cases(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
+                     sample_assets: int, seed: int) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Deterministic captioned candidate/review cases for the bounded ASR spot check."""
+    measured_by_id = {row.get("asset_id"): row for row in measured}
+    eligible = []
+    for asset in assets:
+        row = measured_by_id.get(asset.get("asset_id"))
+        if not row or row.get("caption_fetch") != "ok" or not row.get("window_count"):
+            continue
+        if not media_eligible(asset):
+            continue
+        eligible.append((asset, row))
+    eligible.sort(key=lambda pair: int(pair[0].get("asset_id") or 0))
+    if len(eligible) <= sample_assets:
+        return eligible
+    indexes = sorted(random.Random(seed).sample(range(len(eligible)), sample_assets))
+    return [eligible[index] for index in indexes]
+
+
+def choose_asr_window(cues: list[yf.Cue], duration: float, rng: random.Random | None = None) -> yf.Window | None:
+    """Choose one bounded continuous-speech window, preferring the asset middle over the title."""
+    windows = yf.windows_from_cues(cues)
+    if not windows:
+        return None
+    centre = duration / 2 if duration else sum(w.end for w in windows) / len(windows) / 2
+    ranked = sorted(windows, key=lambda window: (abs((window.start + window.end) / 2 - centre),
+                                                 -(window.end - window.start)))
+    return ranked[0]
+
+
+def extract_audio_window(mp4_url: str, window: yf.Window, wav: Path, timeout: int = 180) -> bool:
+    """Range-seek the remote MP4 and write only mono 16 kHz audio for validation."""
+    wav.parent.mkdir(parents=True, exist_ok=True)
+    done = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y",
+         "-ss", f"{max(0.0, window.start):.3f}", "-i", mp4_url,
+         "-t", f"{max(0.1, window.end - window.start):.3f}",
+         "-vn", "-ac", "1", "-ar", "16000", str(wav)],
+        capture_output=True, timeout=timeout,
+    )
+    return done.returncode == 0 and wav.exists() and wav.stat().st_size > 1000
+
+
+def transcribe_wavs(items: list[tuple[str, Path]], asr_bin: Path, model: Path,
+                    threads: int, scratch: Path, timeout: int = 3600) -> dict[str, dict[str, Any]]:
+    """Batch local Parakeet transcription. ASR text is a validation signal, never a label."""
+    listing = scratch / "asr-batch.list"
+    listing.write_text("".join(f"{wav}\n" for _key, wav in items), encoding="utf-8")
+    done = subprocess.run(
+        [str(asr_bin), "-m", str(model), "--backend", "cpu", "--threads", str(threads),
+         "--batch", str(listing), "--batch-jsonl", "--timestamps", "segment"],
+        capture_output=True, text=True, timeout=timeout,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"ASR failed ({done.returncode}): {done.stderr[-1000:]}")
+    rows = (json.loads(line) for line in done.stdout.splitlines() if line.startswith('{"file"'))
+    by_wav = {Path(row["file"]): row for row in rows if "file" in row}
+    return {key: by_wav[wav] for key, wav in items if wav in by_wav}
+
+
+def asr_probe_inner(args: argparse.Namespace) -> int:
+    """Spot-check caption text and rough timing against local ASR without storing media."""
+    work = args.work_dir
+    assets = read_jsonl(work / "assets.jsonl")
+    measured = read_jsonl(work / "measured.jsonl")
+    cases = select_asr_cases(assets, measured, args.sample_assets, args.seed)
+    rng = random.Random(args.seed + 1)
+    scratch = work / "asr-scratch"
+    scratch.mkdir(parents=True, exist_ok=True)
+    items: list[tuple[str, Path]] = []
+    pending: dict[str, dict[str, Any]] = {}
+    rows: list[dict[str, Any]] = []
+    for asset, _measured_row in cases:
+        asset_id = str(asset.get("asset_id"))
+        base = {
+            "asset_id": asset_id,
+            "category": asset.get("category"),
+            "rights_status": asset.get("rights_status"),
+            "caption_reviewed": bool(asset.get("caption_reviewed")),
+        }
+        try:
+            cues = parse_vtt(request(asset["caption_url"]).decode("utf-8", "replace"))
+            duration = float(asset.get("length_seconds") or 0.0)
+            window = choose_asr_window(cues, duration, rng)
+            if window is None:
+                rows.append({**base, "verdict": "no_media", "reasons": ["no caption window"]})
+                continue
+            key = f"{len(items):02d}-{asset_id}"
+            wav = scratch / f"{key}.wav"
+            if not extract_audio_window(str(asset.get("mp4_url")), window, wav):
+                rows.append({**base, "verdict": "no_media", "reasons": ["audio extraction failed"],
+                             "window_start": round(window.start, 3), "window_end": round(window.end, 3)})
+                continue
+            first_cues = overlapping_cues(cues, window)
+            first_caption_offset = (first_cues[0].start - window.start) if first_cues else None
+            pending[key] = {**base, "window": window, "wav": wav,
+                            "window_start": round(window.start, 3), "window_end": round(window.end, 3),
+                            "window_seconds": round(window.end - window.start, 3),
+                            "caption_words": len(av.normalize(window.text, "en")),
+                            "first_caption_offset": first_caption_offset}
+            items.append((key, wav))
+        except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, OSError,
+                subprocess.TimeoutExpired) as error:
+            rows.append({**base, "verdict": "no_media", "reasons": [str(error)[:160]]})
+    heard = transcribe_wavs(items, args.asr_bin, args.model, args.threads, scratch) if items else {}
+    for key, case in pending.items():
+        result = heard.get(key)
+        if result is None or "text" not in result:
+            rows.append({k: v for k, v in case.items() if k not in {"window", "wav"}})
+            rows[-1].update(verdict="no_media", reasons=["asr missing"])
+            continue
+        scores = av.score(case["window"].text, result["text"], "en")
+        label, reasons = av.verdict(case["window"].text, scores,
+                                    pass_at=args.pass_at, reject_at=args.reject_at)
+        segments = result.get("segments") or []
+        first_asr_start = None
+        if segments and segments[0].get("t0_ms") is not None:
+            first_asr_start = float(segments[0]["t0_ms"]) / 1000
+        start_delta = None
+        if first_asr_start is not None and case.get("first_caption_offset") is not None:
+            start_delta = first_asr_start - float(case["first_caption_offset"])
+        row = {k: v for k, v in case.items() if k not in {"window", "wav"}}
+        row.update(verdict=label, reasons=reasons, **scores,
+                   first_asr_start=first_asr_start,
+                   caption_asr_start_delta=start_delta,
+                   asr_model=args.model.name)
+        rows.append(row)
+    write_jsonl(work / "asr.jsonl", rows)
+    scored = [row for row in rows if row.get("core_mismatch") is not None]
+    verdict_counts: dict[str, int] = {}
+    for row in rows:
+        verdict_counts[row.get("verdict", "unknown")] = verdict_counts.get(row.get("verdict", "unknown"), 0) + 1
+    deltas = [abs(float(row["caption_asr_start_delta"])) for row in scored
+              if row.get("caption_asr_start_delta") is not None]
+    summary = {
+        "sample_assets_requested": args.sample_assets,
+        "cases_selected": len(cases),
+        "rows": len(rows),
+        "verdict_counts": verdict_counts,
+        "core_mismatch_median": percentile([float(row["core_mismatch"]) for row in scored], 0.5),
+        "core_mismatch_p90": percentile([float(row["core_mismatch"]) for row in scored], 0.9),
+        "mismatch_median": percentile([float(row["mismatch"]) for row in scored], 0.5),
+        "token_f1_median": percentile([float(row["token_f1"]) for row in scored], 0.5),
+        "caption_asr_start_delta_abs_median": percentile(deltas, 0.5),
+        "caption_asr_start_delta_abs_p90": percentile(deltas, 0.9),
+        "asr_method": "local Parakeet TDT 0.6b v3 Q8_0 through transcribe-cli; validation signal only",
+    }
+    write_json(work / "asr-summary.json", summary)
+    print(json.dumps(summary, sort_keys=True))
+    return 0
+
+
+def asr_probe(args: argparse.Namespace) -> int:
+    """Run the ASR spot check and remove transient validation audio afterward."""
+    try:
+        return asr_probe_inner(args)
+    finally:
+        shutil.rmtree(args.work_dir / "asr-scratch", ignore_errors=True)
+
+
 def media_eligible(asset: dict[str, Any]) -> bool:
     return bool(
         asset.get("rights_status") in {"candidate", "review"}
@@ -686,6 +861,17 @@ def main() -> None:
     p_measure.add_argument("--no-media", action="store_true")
     p_measure.add_argument("--refresh", action="store_true")
     p_measure.set_defaults(func=measure)
+
+    p_asr = commands.add_parser("asr")
+    p_asr.add_argument("work_dir", type=Path)
+    p_asr.add_argument("--asr-bin", type=Path, default=Path("/Volumes/Sandisk/agents/cache/comilla-asr/transcribe-cli"))
+    p_asr.add_argument("--model", type=Path, default=Path("/Volumes/Sandisk/agents/cache/comilla-asr/parakeet-tdt-0.6b-v3-Q8_0.gguf"))
+    p_asr.add_argument("--sample-assets", type=int, default=12)
+    p_asr.add_argument("--seed", type=int, default=20261230)
+    p_asr.add_argument("--threads", type=int, default=4)
+    p_asr.add_argument("--pass-at", type=float, default=av.DEFAULT_PASS)
+    p_asr.add_argument("--reject-at", type=float, default=av.DEFAULT_REJECT)
+    p_asr.set_defaults(func=asr_probe)
 
     p_report = commands.add_parser("report")
     p_report.add_argument("work_dir", type=Path)

@@ -131,6 +131,43 @@ class ClusterAndSummaryTests(unittest.TestCase):
             self.assertEqual(summary["caption_present_assets"], 1)
             self.assertEqual(summary["media_measured_assets"], 1)
 
+    def test_percentile_handles_a_single_value(self):
+        self.assertEqual(probe.percentile([0.8571], 0.5), 0.8571)
+        self.assertEqual(probe.percentile([0.8571], 0.9), 0.8571)
+
+
+class AsrSelectionTests(unittest.TestCase):
+    def test_select_asr_cases_is_deterministic_and_excludes_rejected_or_uncaptioned_rows(self):
+        assets = [
+            {"asset_id": str(i), "length_seconds": 100.0, "mp4_url": "https://cdn.example/x.mp4",
+             "caption_present": True, "rights_status": status}
+            for i, status in enumerate(("candidate", "review", "reject", "candidate"), 1)
+        ]
+        measured = [
+            {"asset_id": "1", "caption_fetch": "ok", "window_count": 2},
+            {"asset_id": "2", "caption_fetch": "ok", "window_count": 2},
+            {"asset_id": "3", "caption_fetch": "ok", "window_count": 2},
+            {"asset_id": "4", "caption_fetch": "error", "window_count": 0},
+        ]
+        first = probe.select_asr_cases(assets, measured, 2, 123)
+        second = probe.select_asr_cases(assets, measured, 2, 123)
+        self.assertEqual([asset["asset_id"] for asset, _row in first],
+                         [asset["asset_id"] for asset, _row in second])
+        self.assertTrue(all(asset["asset_id"] in {"1", "2"} for asset, _row in first))
+
+    def test_overlapping_cues_returns_only_cues_inside_window(self):
+        cues = [yf.Cue(0.0, 2.0, "before"), yf.Cue(2.0, 4.0, "inside"), yf.Cue(4.0, 6.0, "edge")]
+        window = yf.Window(2.0, 4.0, "inside")
+        self.assertEqual([cue.text for cue in probe.overlapping_cues(cues, window)], ["inside"])
+
+    def test_choose_asr_window_prefers_a_window_near_the_asset_middle(self):
+        cues = [yf.Cue(0.0, 7.0, "start"), yf.Cue(40.0, 47.0, "middle"), yf.Cue(90.0, 97.0, "end")]
+        import random
+        chosen = probe.choose_asr_window(cues, 100.0, random.Random(0))
+        self.assertIsNotNone(chosen)
+        self.assertGreaterEqual(chosen.start, 39.0)
+        self.assertLessEqual(chosen.end, 48.0)
+
 
 if __name__ == "__main__":
     unittest.main()
