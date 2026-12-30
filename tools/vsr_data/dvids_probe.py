@@ -909,6 +909,62 @@ def bootstrap_yield(assets: list[dict[str, Any]], measured: list[dict[str, Any]]
     }
 
 
+def catalog_extrapolation(assets: list[dict[str, Any]], measured: list[dict[str, Any]],
+                          catalog_urls: int, iterations: int = 2000,
+                          seed: int = 20261230) -> dict[str, Any]:
+    """Scale random per-asset means to the video-sitemap catalog size.
+
+    This is a rough inventory estimate, not a harvest promise. It assumes the sitemap
+    sample is representative and ignores measurement error, future catalog changes and
+    the legal review outcome. The percentile interval resamples assets jointly so the
+    heavy correlation between long briefings and accepted hours is preserved.
+    """
+    measured_by_id = latest_rows(measured)
+    rows = []
+    for asset in assets:
+        if asset.get("fetch_error"):
+            continue
+        row = measured_by_id.get(str(asset.get("asset_id")), {})
+        accepted_seconds = float(row.get("accepted_seconds") or 0.0)
+        status = asset.get("rights_status")
+        rows.append({
+            "source": float(asset.get("length_seconds") or 0.0),
+            "candidate": accepted_seconds if status == "candidate" else 0.0,
+            "potential": accepted_seconds if status in {"candidate", "review"} else 0.0,
+        })
+    if not rows or not catalog_urls:
+        return {}
+    rng = random.Random(seed)
+    source_values: list[float] = []
+    candidate_values: list[float] = []
+    potential_values: list[float] = []
+    scale = catalog_urls / len(rows) / 3600
+    for _iteration in range(iterations):
+        source = candidate = potential = 0.0
+        for _ in range(len(rows)):
+            row = rows[rng.randrange(len(rows))]
+            source += row["source"]
+            candidate += row["candidate"]
+            potential += row["potential"]
+        source_values.append(source * scale)
+        candidate_values.append(candidate * scale)
+        potential_values.append(potential * scale)
+    point_scale = catalog_urls / len(rows) / 3600
+    return {
+        "catalog_video_urls": catalog_urls,
+        "estimated_catalog_source_hours": sum(row["source"] for row in rows) * point_scale,
+        "estimated_candidate_accepted_hours": sum(row["candidate"] for row in rows) * point_scale,
+        "estimated_potential_accepted_hours_if_review_cleared": sum(row["potential"] for row in rows) * point_scale,
+        "catalog_source_hours_p2_5": percentile(source_values, 0.025),
+        "catalog_source_hours_p97_5": percentile(source_values, 0.975),
+        "candidate_accepted_hours_p2_5": percentile(candidate_values, 0.025),
+        "candidate_accepted_hours_p97_5": percentile(candidate_values, 0.975),
+        "potential_accepted_hours_p2_5": percentile(potential_values, 0.025),
+        "potential_accepted_hours_p97_5": percentile(potential_values, 0.975),
+        "extrapolation_note": "random-sitemap scaling only; not a licence, caption-quality or face-measurement interval",
+    }
+
+
 def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
     assets = read_jsonl(work / "assets.jsonl")
     measured = read_jsonl(work / "measured.jsonl")
@@ -920,6 +976,10 @@ def analysis(work: Path, bootstrap_iterations: int = 2000) -> dict[str, Any]:
     result["category_breakdown"] = category_breakdown(assets, measured)
     result["caption_filtered_yield"] = caption_filtered_yield(assets, measured)
     result["bootstrap"] = bootstrap_yield(assets, measured, iterations=bootstrap_iterations)
+    catalog_urls = int(result.get("collect_summary", {}).get("catalog_urls") or 0)
+    result["catalog_extrapolation"] = catalog_extrapolation(
+        assets, measured, catalog_urls, iterations=bootstrap_iterations
+    )
     return result
 
 

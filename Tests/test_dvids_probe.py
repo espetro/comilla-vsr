@@ -173,6 +173,17 @@ class ClusterAndSummaryTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertLessEqual(first["candidate_data_yield_fraction_p2_5"], first["candidate_data_yield_fraction_p97_5"])
 
+    def test_catalog_extrapolation_scales_per_asset_means(self):
+        assets = [
+            {"asset_id": "1", "length_seconds": 100.0, "rights_status": "candidate"},
+            {"asset_id": "2", "length_seconds": 300.0, "rights_status": "review"},
+        ]
+        measured = [{"asset_id": "1", "accepted_seconds": 10.0}, {"asset_id": "2", "accepted_seconds": 30.0}]
+        result = probe.catalog_extrapolation(assets, measured, catalog_urls=200, iterations=5, seed=1)
+        self.assertAlmostEqual(result["estimated_catalog_source_hours"], 200.0 / 3600)
+        self.assertAlmostEqual(result["estimated_candidate_accepted_hours"], 10.0 / 3600)
+        self.assertAlmostEqual(result["estimated_potential_accepted_hours_if_review_cleared"], 40.0 / 3600)
+
 
 class AsrSelectionTests(unittest.TestCase):
     def test_select_asr_cases_is_deterministic_and_excludes_rejected_or_uncaptioned_rows(self):
