@@ -61,7 +61,7 @@ suite = {
     },
     "thresholds": {},
     "notes": "Informational. Test speakers never appear in training. References are platform "
-             "captions that passed a Parakeet TDT 0.6b v3 agreement check, not manual transcripts, "
+             "captions that passed a Parakeet (TDT 0.6b v3 or Ultra) agreement check, not manual transcripts, "
              "so this is not a shipping-gate number.",
 }
 (out / "suite.json").write_text(json.dumps(suite, indent=2) + "\n", encoding="utf-8")

@@ -34,7 +34,7 @@ Models and tools in the pipeline:
 | Component | Licence | Role |
 |---|---|---|
 | [auto_avsr](https://github.com/mpc001/auto_avsr) code, commit `182b628` | Apache-2.0 | architecture and training loop (no pretrained weights) |
-| [NVIDIA Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), run with a GGUF build | CC BY 4.0 | transcript check |
+| [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra), post-trained from [NVIDIA Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), run with a GGUF build | CC BY 4.0 | transcript check (v3 before 2026-12-30) |
 | MediaPipe BlazeFace and Face Mesh V2 | Apache-2.0 | face and mouth landmarks |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | inference |
 | [wav2vec2-base](https://huggingface.co/facebook/wav2vec2-base) | Apache-2.0 | audio teacher in one GRID experiment |

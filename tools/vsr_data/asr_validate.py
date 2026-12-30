@@ -5,7 +5,7 @@
 """Check each clip's caption transcript against local ASR of its audio.
 
     uv run tools/vsr_data/asr_validate.py CLIP_DIR [CLIP_DIR...] --out verdicts.jsonl \
-        --asr-bin .../transcribe-cli --model .../parakeet-tdt-0.6b-v3-Q8_0.gguf
+        --asr-bin .../transcribe-cli --model .../parakeet-ultra-Q8_0.gguf
 
 A clip dir is what youtube_fetch.py writes: manifest.jsonl plus the section videos it
 names. One verdict row per clip: pass, flag, reject or no_media, with the ASR text and
@@ -34,7 +34,8 @@ from typing import Any, Iterator
 
 import youtube_fetch as yf
 
-# Thresholds were set on YouTube-Commons en clips, see docs/research/2026-12-24-asr-validation.md.
+# Thresholds were set with Parakeet v3 (docs/research/2026-12-24-asr-validation.md) and
+# rechecked for Parakeet Ultra in en, es, fr and de (docs/research/2026-12-30-asr-ultra.md).
 DEFAULT_PASS = 0.15  # mismatch at or below this passes
 DEFAULT_REJECT = 0.30  # core mismatch above this rejects
 MIN_SPEECH_WORDS = 3

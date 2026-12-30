@@ -736,7 +736,7 @@ def asr_probe_inner(args: argparse.Namespace) -> int:
         "token_f1_median": percentile([float(row["token_f1"]) for row in scored], 0.5),
         "caption_asr_start_delta_abs_median": percentile(deltas, 0.5),
         "caption_asr_start_delta_abs_p90": percentile(deltas, 0.9),
-        "asr_method": "local Parakeet TDT 0.6b v3 Q8_0 through transcribe-cli; validation signal only",
+        "asr_method": f"local {args.model.name} through transcribe-cli; validation signal only",
     }
     write_json(work / "asr-summary.json", summary)
     print(json.dumps(summary, sort_keys=True))
@@ -1250,7 +1250,7 @@ def main() -> None:
     p_asr = commands.add_parser("asr")
     p_asr.add_argument("work_dir", type=Path)
     p_asr.add_argument("--asr-bin", type=Path, default=Path("/Volumes/Sandisk/agents/cache/comilla-asr/transcribe-cli"))
-    p_asr.add_argument("--model", type=Path, default=Path("/Volumes/Sandisk/agents/cache/comilla-asr/parakeet-tdt-0.6b-v3-Q8_0.gguf"))
+    p_asr.add_argument("--model", type=Path, default=Path("/Volumes/Sandisk/agents/cache/comilla-asr/parakeet-ultra-Q8_0.gguf"))
     p_asr.add_argument("--sample-assets", type=int, default=12)
     p_asr.add_argument("--seed", type=int, default=20261230)
     p_asr.add_argument("--threads", type=int, default=4)

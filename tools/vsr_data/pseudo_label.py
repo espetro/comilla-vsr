@@ -5,7 +5,7 @@
 """ASR pseudo-labels for unlabeled fetch rows (PeerTube today, any captionless source).
 
     uv run tools/vsr_data/pseudo_label.py WORK_DIR --asr-bin .../transcribe-cli \\
-        --model .../parakeet-tdt-0.6b-v3-Q8_0.gguf [--windows-per-video 2]
+        --model .../parakeet-ultra-Q8_0.gguf [--windows-per-video 2]
 
 Reads WORK_DIR/manifest.jsonl rows whose ``label_source`` is ``pending-asr``
 (caption_kind "unlabeled", empty transcript — what peertube_fetch.py emits). Parakeet

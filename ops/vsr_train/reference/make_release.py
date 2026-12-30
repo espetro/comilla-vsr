@@ -114,7 +114,7 @@ This model was trained to read {name} from mouth video, with no audio, and it di
 | Training clips | {len(train)} ({minutes(train):.1f} min) |
 | Training speakers | {len(speakers(train))} |
 
-{absent} in the {name} training clips. The reference transcripts are YouTube captions that agreed with NVIDIA Parakeet TDT 0.6b v3, so they are not hand-checked. {caveat}
+{absent} in the {name} training clips. The reference transcripts are YouTube captions that agreed with a local Parakeet model (NVIDIA TDT 0.6b v3 or Moondream Ultra), so they are not hand-checked. {caveat}
 
 ## Model
 
@@ -134,7 +134,7 @@ The ONNX files are the ones the [Comilla](https://github.com/espetro/comilla) ev
 
 ## Data and credits
 
-Video and captions were found through [YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) and are marked Creative Commons Attribution by their uploaders. `ATTRIBUTION.csv` lists each video and its channel. Transcripts were checked with [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA (CC BY 4.0). The training code builds on auto_avsr (Apache-2.0).
+Video and captions were found through [YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) and are marked Creative Commons Attribution by their uploaders. `ATTRIBUTION.csv` lists each video and its channel. Transcripts were checked with [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA or [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra), Moondream's post-trained version of it (both CC BY 4.0). The training code builds on auto_avsr (Apache-2.0).
 
 ## License
 

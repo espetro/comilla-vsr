@@ -61,7 +61,7 @@ def check():
     if (data / f'{lang}-pilot' / 'manifest.jsonl').exists():
         if subprocess.run(['uv', 'run', 'tools/vsr_data/asr_validate.py', str(data / f'{lang}-pilot'), '--out', str(stt),
                            '--resume', '--backend', 'metal', '--asr-bin', str(ASR / 'transcribe-cli'),
-                           '--model', str(ASR / 'parakeet-tdt-0.6b-v3-Q8_0.gguf')], cwd=REPO).returncode:
+                           '--model', str(ASR / 'parakeet-ultra-Q8_0.gguf')], cwd=REPO).returncode:
             print('deep: STT check failed', flush=True)
 
 

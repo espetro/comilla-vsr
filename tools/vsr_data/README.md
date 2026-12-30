@@ -257,7 +257,7 @@ Proof run 2026-12-24: 8 `gov.house.*`/House-hearing items, 8 clips of 13-15 s ea
 ```bash
 uv run tools/vsr_data/house_clip_gate.py measure WORK_DIR \
   --transcribe-bin .../transcribe-cli \
-  --model .../parakeet-tdt-0.6b-v3-Q8_0.gguf
+  --model .../parakeet-ultra-Q8_0.gguf
 uv run tools/vsr_data/house_clip_gate.py report WORK_DIR
 ```
 
@@ -277,7 +277,7 @@ The manifest rows are the `crop_video.py` shape but with `transcript: ""` and `l
 ```bash
 uv run tools/vsr_data/pseudo_label.py WORK_DIR \
   --asr-bin /Volumes/external/agents/cache/comilla-asr/transcribe-cli \
-  --model /Volumes/external/agents/cache/comilla-asr/parakeet-tdt-0.6b-v3-Q8_0.gguf \
+  --model /Volumes/external/agents/cache/comilla-asr/parakeet-ultra-Q8_0.gguf \
   --face-gate --delete-sources
 uv run tools/vsr_data/crop_video.py WORK_DIR/manifest.pseudo.jsonl OUT_DIR
 ```
@@ -307,7 +307,7 @@ The pool is unlabeled only. Its rows carry `unlabeled: true` and live in `pool_m
 
 ```bash
 uv run tools/vsr_data/asr_validate.py WORK_DIR --out WORK_DIR/asr_verdicts.jsonl \
-  --asr-bin .../transcribe-cli --model .../parakeet-tdt-0.6b-v3-Q8_0.gguf
+  --asr-bin .../transcribe-cli --model .../parakeet-ultra-Q8_0.gguf
 ```
 
 ## Accepted-dataset manifest and the M3.5 suite
