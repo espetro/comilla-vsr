@@ -23,3 +23,6 @@ eval/datasets/*/models/
 *.safetensors
 *.gguf
 *.onnx
+
+# local agent plans
+.agents/plans/

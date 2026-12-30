@@ -356,6 +356,18 @@ class VsrTrainRecipeTests(unittest.TestCase):
                 "    ):\n"
                 "        pass\n"
             )
+            (fork / "lightning.py").write_text(
+                "class ModelModule:\n"
+                "    def configure_optimizers(self):\n"
+                "        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.args.lr, weight_decay=self.args.weight_decay, betas=(0.9, 0.98))\n"
+                "    def training_step(self, batch, batch_idx):\n"
+                "        batch_size = batch[\"inputs\"].size(0)\n"
+                "        batch_sizes = self.all_gather(batch_size)\n"
+                "        loss *= batch_sizes.size(0) / batch_sizes.sum()  # world size / batch size\n"
+                "        return loss\n"
+                "    def on_test_epoch_start(self):\n"
+                "        pass\n"
+            )
             (fork / "datamodule" / "av_dataset.py").write_text(
                 "import torchvision\n"
                 "def load_video(path):\n"
@@ -366,7 +378,7 @@ class VsrTrainRecipeTests(unittest.TestCase):
             applied = self.kernel.apply_venue_patches(fork)
             # save_top_k=10 and sync_batchnorm=True already match the T4 config,
             # so the driver skips them as no-ops.
-            self.assertEqual(len(applied), 9)
+            self.assertEqual(len(applied), 10)
             text = (fork / "train.py").read_text()
             self.assertNotIn("WandbLogger", text)
             self.assertIn('accelerator="gpu"', text)

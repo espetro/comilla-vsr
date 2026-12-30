@@ -77,6 +77,8 @@ def _write_fork(root: Path) -> Path:
     )
     (fork / "lightning.py").write_text(
         "class ModelModule:\n"
+        "    def configure_optimizers(self):\n"
+        "        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.args.lr, weight_decay=self.args.weight_decay, betas=(0.9, 0.98))\n"
         "    def training_step(self, batch, batch_idx):\n"
         "        batch_size = batch[\"inputs\"].size(0)\n"
         "        batch_sizes = self.all_gather(batch_size)\n"

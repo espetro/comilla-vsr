@@ -1,0 +1,668 @@
+{
+  "artifact": "adamw-perf-v2",
+  "device": "mps",
+  "measured_cycles": 15,
+  "method": "one process, fused and unfused optimizers interleaved every step on the same parameters",
+  "paired": {
+    "lowlabel": {
+      "artifact": "adamw-perf-paired-worker-v1",
+      "device": "mps",
+      "measured_cycles": 15,
+      "method": "one process, fused and unfused optimizers interleaved every step on the same parameters",
+      "optimizers": {
+        "fused": {
+          "seconds_max": 0.016433,
+          "seconds_mean": 0.015678,
+          "seconds_median": 0.015665,
+          "seconds_min": 0.014765,
+          "steps": 15,
+          "thermal_second_over_first_half": 1.0638
+        },
+        "unfused": {
+          "seconds_max": 0.024605,
+          "seconds_mean": 0.023396,
+          "seconds_median": 0.023299,
+          "seconds_min": 0.022605,
+          "steps": 15,
+          "thermal_second_over_first_half": 1.0308
+        }
+      },
+      "pair_ratios": {
+        "speedup_by_cycle": [
+          1.517393,
+          1.494717,
+          1.530985,
+          1.522147,
+          1.534646,
+          1.470986,
+          1.494212,
+          1.465455,
+          1.510994,
+          1.449931,
+          1.529971,
+          1.470712,
+          1.463153,
+          1.444616,
+          1.493166
+        ],
+        "speedup_mean": 1.4929,
+        "speedup_median": 1.4942
+      },
+      "shape": {
+        "parameter_tensors": 288,
+        "recipe": "fixed",
+        "size": "small",
+        "trainable_parameters": 32770140,
+        "units": "chars"
+      },
+      "site": "lowlabel",
+      "steps": [
+        {
+          "cycle": 0,
+          "optimizer": "unfused",
+          "seconds": 0.042057,
+          "warmup": true
+        },
+        {
+          "cycle": 0,
+          "optimizer": "fused",
+          "seconds": 0.020145,
+          "warmup": true
+        },
+        {
+          "cycle": 1,
+          "optimizer": "fused",
+          "seconds": 0.015201,
+          "warmup": true
+        },
+        {
+          "cycle": 1,
+          "optimizer": "unfused",
+          "seconds": 0.023357,
+          "warmup": true
+        },
+        {
+          "cycle": 2,
+          "optimizer": "unfused",
+          "seconds": 0.023232,
+          "warmup": true
+        },
+        {
+          "cycle": 2,
+          "optimizer": "fused",
+          "seconds": 0.01513,
+          "warmup": true
+        },
+        {
+          "cycle": 3,
+          "optimizer": "fused",
+          "seconds": 0.015006,
+          "warmup": false
+        },
+        {
+          "cycle": 3,
+          "optimizer": "unfused",
+          "seconds": 0.02277,
+          "warmup": false
+        },
+        {
+          "cycle": 4,
+          "optimizer": "unfused",
+          "seconds": 0.022917,
+          "warmup": false
+        },
+        {
+          "cycle": 4,
+          "optimizer": "fused",
+          "seconds": 0.015332,
+          "warmup": false
+        },
+        {
+          "cycle": 5,
+          "optimizer": "fused",
+          "seconds": 0.014765,
+          "warmup": false
+        },
+        {
+          "cycle": 5,
+          "optimizer": "unfused",
+          "seconds": 0.022605,
+          "warmup": false
+        },
+        {
+          "cycle": 6,
+          "optimizer": "unfused",
+          "seconds": 0.023059,
+          "warmup": false
+        },
+        {
+          "cycle": 6,
+          "optimizer": "fused",
+          "seconds": 0.015149,
+          "warmup": false
+        },
+        {
+          "cycle": 7,
+          "optimizer": "fused",
+          "seconds": 0.015182,
+          "warmup": false
+        },
+        {
+          "cycle": 7,
+          "optimizer": "unfused",
+          "seconds": 0.023299,
+          "warmup": false
+        },
+        {
+          "cycle": 8,
+          "optimizer": "unfused",
+          "seconds": 0.023043,
+          "warmup": false
+        },
+        {
+          "cycle": 8,
+          "optimizer": "fused",
+          "seconds": 0.015665,
+          "warmup": false
+        },
+        {
+          "cycle": 9,
+          "optimizer": "fused",
+          "seconds": 0.015635,
+          "warmup": false
+        },
+        {
+          "cycle": 9,
+          "optimizer": "unfused",
+          "seconds": 0.023362,
+          "warmup": false
+        },
+        {
+          "cycle": 10,
+          "optimizer": "unfused",
+          "seconds": 0.023056,
+          "warmup": false
+        },
+        {
+          "cycle": 10,
+          "optimizer": "fused",
+          "seconds": 0.015733,
+          "warmup": false
+        },
+        {
+          "cycle": 11,
+          "optimizer": "fused",
+          "seconds": 0.015599,
+          "warmup": false
+        },
+        {
+          "cycle": 11,
+          "optimizer": "unfused",
+          "seconds": 0.02357,
+          "warmup": false
+        },
+        {
+          "cycle": 12,
+          "optimizer": "unfused",
+          "seconds": 0.023167,
+          "warmup": false
+        },
+        {
+          "cycle": 12,
+          "optimizer": "fused",
+          "seconds": 0.015978,
+          "warmup": false
+        },
+        {
+          "cycle": 13,
+          "optimizer": "fused",
+          "seconds": 0.016082,
+          "warmup": false
+        },
+        {
+          "cycle": 13,
+          "optimizer": "unfused",
+          "seconds": 0.024605,
+          "warmup": false
+        },
+        {
+          "cycle": 14,
+          "optimizer": "unfused",
+          "seconds": 0.023752,
+          "warmup": false
+        },
+        {
+          "cycle": 14,
+          "optimizer": "fused",
+          "seconds": 0.01615,
+          "warmup": false
+        },
+        {
+          "cycle": 15,
+          "optimizer": "fused",
+          "seconds": 0.016433,
+          "warmup": false
+        },
+        {
+          "cycle": 15,
+          "optimizer": "unfused",
+          "seconds": 0.024044,
+          "warmup": false
+        },
+        {
+          "cycle": 16,
+          "optimizer": "unfused",
+          "seconds": 0.023436,
+          "warmup": false
+        },
+        {
+          "cycle": 16,
+          "optimizer": "fused",
+          "seconds": 0.016223,
+          "warmup": false
+        },
+        {
+          "cycle": 17,
+          "optimizer": "fused",
+          "seconds": 0.016242,
+          "warmup": false
+        },
+        {
+          "cycle": 17,
+          "optimizer": "unfused",
+          "seconds": 0.024252,
+          "warmup": false
+        }
+      ],
+      "torch": "2.16.0",
+      "warmup_cycles": 3
+    },
+    "ssl-raven": {
+      "artifact": "adamw-perf-paired-worker-v1",
+      "device": "mps",
+      "measured_cycles": 15,
+      "method": "one process, fused and unfused optimizers interleaved every step on the same parameters",
+      "optimizers": {
+        "fused": {
+          "seconds_max": 0.581769,
+          "seconds_mean": 0.273774,
+          "seconds_median": 0.238226,
+          "seconds_min": 0.197253,
+          "steps": 15,
+          "thermal_second_over_first_half": 1.1067
+        },
+        "unfused": {
+          "seconds_max": 0.412823,
+          "seconds_mean": 0.32264,
+          "seconds_median": 0.309762,
+          "seconds_min": 0.290159,
+          "steps": 15,
+          "thermal_second_over_first_half": 0.9894
+        }
+      },
+      "pair_ratios": {
+        "speedup_by_cycle": [
+          1.662494,
+          0.7096,
+          0.778197,
+          1.386929,
+          1.309302,
+          1.395109,
+          1.496913,
+          1.438999,
+          1.474241,
+          1.147354,
+          1.132139,
+          1.287727,
+          1.25173,
+          1.281394,
+          1.205886
+        ],
+        "speedup_mean": 1.2639,
+        "speedup_median": 1.2877
+      },
+      "shape": {
+        "encoder_blocks": 12,
+        "parameter_tensors": 1151,
+        "predictor_blocks": 2,
+        "predictor_dim": 512,
+        "trainable_parameters": 379584064
+      },
+      "site": "ssl-raven",
+      "steps": [
+        {
+          "cycle": 0,
+          "optimizer": "unfused",
+          "seconds": 0.35634,
+          "warmup": true
+        },
+        {
+          "cycle": 0,
+          "optimizer": "fused",
+          "seconds": 0.644704,
+          "warmup": true
+        },
+        {
+          "cycle": 1,
+          "optimizer": "fused",
+          "seconds": 0.169882,
+          "warmup": true
+        },
+        {
+          "cycle": 1,
+          "optimizer": "unfused",
+          "seconds": 0.292473,
+          "warmup": true
+        },
+        {
+          "cycle": 2,
+          "optimizer": "unfused",
+          "seconds": 0.289114,
+          "warmup": true
+        },
+        {
+          "cycle": 2,
+          "optimizer": "fused",
+          "seconds": 0.178692,
+          "warmup": true
+        },
+        {
+          "cycle": 3,
+          "optimizer": "fused",
+          "seconds": 0.197253,
+          "warmup": false
+        },
+        {
+          "cycle": 3,
+          "optimizer": "unfused",
+          "seconds": 0.327932,
+          "warmup": false
+        },
+        {
+          "cycle": 4,
+          "optimizer": "unfused",
+          "seconds": 0.412823,
+          "warmup": false
+        },
+        {
+          "cycle": 4,
+          "optimizer": "fused",
+          "seconds": 0.581769,
+          "warmup": false
+        },
+        {
+          "cycle": 5,
+          "optimizer": "fused",
+          "seconds": 0.447302,
+          "warmup": false
+        },
+        {
+          "cycle": 5,
+          "optimizer": "unfused",
+          "seconds": 0.348089,
+          "warmup": false
+        },
+        {
+          "cycle": 6,
+          "optimizer": "unfused",
+          "seconds": 0.313091,
+          "warmup": false
+        },
+        {
+          "cycle": 6,
+          "optimizer": "fused",
+          "seconds": 0.225744,
+          "warmup": false
+        },
+        {
+          "cycle": 7,
+          "optimizer": "fused",
+          "seconds": 0.223264,
+          "warmup": false
+        },
+        {
+          "cycle": 7,
+          "optimizer": "unfused",
+          "seconds": 0.29232,
+          "warmup": false
+        },
+        {
+          "cycle": 8,
+          "optimizer": "unfused",
+          "seconds": 0.290159,
+          "warmup": false
+        },
+        {
+          "cycle": 8,
+          "optimizer": "fused",
+          "seconds": 0.207983,
+          "warmup": false
+        },
+        {
+          "cycle": 9,
+          "optimizer": "fused",
+          "seconds": 0.200989,
+          "warmup": false
+        },
+        {
+          "cycle": 9,
+          "optimizer": "unfused",
+          "seconds": 0.300863,
+          "warmup": false
+        },
+        {
+          "cycle": 10,
+          "optimizer": "unfused",
+          "seconds": 0.290908,
+          "warmup": false
+        },
+        {
+          "cycle": 10,
+          "optimizer": "fused",
+          "seconds": 0.20216,
+          "warmup": false
+        },
+        {
+          "cycle": 11,
+          "optimizer": "fused",
+          "seconds": 0.22419,
+          "warmup": false
+        },
+        {
+          "cycle": 11,
+          "optimizer": "unfused",
+          "seconds": 0.33051,
+          "warmup": false
+        },
+        {
+          "cycle": 12,
+          "optimizer": "unfused",
+          "seconds": 0.344984,
+          "warmup": false
+        },
+        {
+          "cycle": 12,
+          "optimizer": "fused",
+          "seconds": 0.300678,
+          "warmup": false
+        },
+        {
+          "cycle": 13,
+          "optimizer": "fused",
+          "seconds": 0.312413,
+          "warmup": false
+        },
+        {
+          "cycle": 13,
+          "optimizer": "unfused",
+          "seconds": 0.353695,
+          "warmup": false
+        },
+        {
+          "cycle": 14,
+          "optimizer": "unfused",
+          "seconds": 0.30677,
+          "warmup": false
+        },
+        {
+          "cycle": 14,
+          "optimizer": "fused",
+          "seconds": 0.238226,
+          "warmup": false
+        },
+        {
+          "cycle": 15,
+          "optimizer": "fused",
+          "seconds": 0.24709,
+          "warmup": false
+        },
+        {
+          "cycle": 15,
+          "optimizer": "unfused",
+          "seconds": 0.30929,
+          "warmup": false
+        },
+        {
+          "cycle": 16,
+          "optimizer": "unfused",
+          "seconds": 0.308402,
+          "warmup": false
+        },
+        {
+          "cycle": 16,
+          "optimizer": "fused",
+          "seconds": 0.240677,
+          "warmup": false
+        },
+        {
+          "cycle": 17,
+          "optimizer": "fused",
+          "seconds": 0.256875,
+          "warmup": false
+        },
+        {
+          "cycle": 17,
+          "optimizer": "unfused",
+          "seconds": 0.309762,
+          "warmup": false
+        }
+      ],
+      "torch": "2.16.0",
+      "warmup_cycles": 3
+    }
+  },
+  "sites": {
+    "lowlabel": {
+      "fused": {
+        "seconds_max": 0.016433,
+        "seconds_mean": 0.015678,
+        "seconds_median": 0.015665,
+        "seconds_min": 0.014765,
+        "steps": 15,
+        "thermal_second_over_first_half": 1.0638
+      },
+      "memory_end_current_gb": {
+        "fused": 0.494242,
+        "unfused": 0.494173
+      },
+      "memory_end_driver_gb": {
+        "fused": 0.50827,
+        "unfused": 0.547318
+      },
+      "saved_ms_per_step": 7.634,
+      "shape": {
+        "parameter_tensors": 288,
+        "recipe": "fixed",
+        "size": "small",
+        "trainable_parameters": 32770140,
+        "units": "chars"
+      },
+      "speedup": 1.4942,
+      "speedup_by_cycle": [
+        1.517393,
+        1.494717,
+        1.530985,
+        1.522147,
+        1.534646,
+        1.470986,
+        1.494212,
+        1.465455,
+        1.510994,
+        1.449931,
+        1.529971,
+        1.470712,
+        1.463153,
+        1.444616,
+        1.493166
+      ],
+      "speedup_mean": 1.4929,
+      "speedup_sem": 0.0079,
+      "speedup_stdev": 0.0306,
+      "unfused": {
+        "seconds_max": 0.024605,
+        "seconds_mean": 0.023396,
+        "seconds_median": 0.023299,
+        "seconds_min": 0.022605,
+        "steps": 15,
+        "thermal_second_over_first_half": 1.0308
+      }
+    },
+    "ssl-raven": {
+      "fused": {
+        "seconds_max": 0.581769,
+        "seconds_mean": 0.273774,
+        "seconds_median": 0.238226,
+        "seconds_min": 0.197253,
+        "steps": 15,
+        "thermal_second_over_first_half": 1.1067
+      },
+      "memory_end_current_gb": {
+        "fused": 5.743676,
+        "unfused": 5.743402
+      },
+      "memory_end_driver_gb": {
+        "fused": 5.766312,
+        "unfused": 5.80513
+      },
+      "saved_ms_per_step": 71.536,
+      "shape": {
+        "encoder_blocks": 12,
+        "parameter_tensors": 1151,
+        "predictor_blocks": 2,
+        "predictor_dim": 512,
+        "trainable_parameters": 379584064
+      },
+      "speedup": 1.2877,
+      "speedup_by_cycle": [
+        1.662494,
+        0.7096,
+        0.778197,
+        1.386929,
+        1.309302,
+        1.395109,
+        1.496913,
+        1.438999,
+        1.474241,
+        1.147354,
+        1.132139,
+        1.287727,
+        1.25173,
+        1.281394,
+        1.205886
+      ],
+      "speedup_mean": 1.2639,
+      "speedup_sem": 0.0655,
+      "speedup_stdev": 0.2537,
+      "unfused": {
+        "seconds_max": 0.412823,
+        "seconds_mean": 0.32264,
+        "seconds_median": 0.309762,
+        "seconds_min": 0.290159,
+        "steps": 15,
+        "thermal_second_over_first_half": 0.9894
+      }
+    }
+  },
+  "torch": "2.16.0",
+  "warmup_cycles": 3
+}

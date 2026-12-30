@@ -72,6 +72,8 @@ def _write_fork(root: Path) -> Path:
     )
     (fork / "lightning.py").write_text(
         "class ModelModule:\n"
+        "    def configure_optimizers(self):\n"
+        "        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.args.lr, weight_decay=self.args.weight_decay, betas=(0.9, 0.98))\n"
         "    def training_step(self, batch, batch_idx):\n"
         "        batch_size = batch[\"inputs\"].size(0)\n"
         "        batch_sizes = self.all_gather(batch_size)\n"
@@ -164,7 +166,9 @@ class DriverPatchTests(unittest.TestCase):
             cosine = (fork / "cosine.py").read_text()
             self.assertNotIn("verbose=verbose", cosine)
             # venue-only patches stay off for T4
-            self.assertNotIn("mps_driver_gb", (fork / "lightning.py").read_text())
+            lightning = (fork / "lightning.py").read_text()
+            self.assertNotIn("mps_driver_gb", lightning)
+            self.assertIn("fused=True", lightning)
             self.assertIn("read_video", (fork / "datamodule" / "av_dataset.py").read_text())
 
     def test_mps_config_renders_mps_auto_bf16_csv(self):
@@ -249,6 +253,24 @@ class DriverPatchTests(unittest.TestCase):
             self.assertNotIn("limit_val_batches", text)
             self.assertIn("save_top_k=10,", text)
 
+    def test_fused_optimizer_flag_reapplies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fork = _write_fork(Path(tmp))
+            config = _t4_config(Path(tmp))
+            driver.apply_patches(fork, config)
+            lightning = (fork / "lightning.py").read_text()
+            self.assertIn("fused=True", lightning)
+            config.fused_optim = False
+            driver.apply_patches(fork, config)
+            lightning = (fork / "lightning.py").read_text()
+            self.assertIn("fused=False", lightning)
+            self.assertNotIn("fused=True", lightning)
+            config.fused_optim = True
+            driver.apply_patches(fork, config)
+            lightning = (fork / "lightning.py").read_text()
+            self.assertIn("fused=True", lightning)
+            self.assertEqual(lightning.count("fused="), 1)
+
     def test_save_last_defaults_to_true_and_can_be_dropped(self):
         with tempfile.TemporaryDirectory() as tmp:
             fork = _write_fork(Path(tmp))
@@ -315,7 +337,9 @@ class DriverEnvTests(unittest.TestCase):
             self.assertIn("from ssl_runtime import SSLDataModule as DataModule\n", text)
             self.assertIn("    from ssl_runtime import SSLModule as ModelModule\n", text)
             ast.parse((fork / driver.SSL_RUNTIME_NAME).read_text(encoding="utf-8"))
-            self.assertEqual(json.loads(driver.ssl_env(ssl)[driver.SSL_CONFIG_ENV])["mask_prob"], 0.3)
+            ssl_env = json.loads(driver.ssl_env(ssl)[driver.SSL_CONFIG_ENV])
+            self.assertEqual(ssl_env["mask_prob"], 0.3)
+            self.assertTrue(ssl_env["fused_optim"])
 
             driver.apply_patches(fork, driver.TrainConfig())
             text = (fork / "train.py").read_text(encoding="utf-8")

@@ -29,6 +29,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 LEXICON = {word: pron.split() for word, pron in (line.split(None, 1) for line in """\
 bin B IH N
@@ -189,6 +190,115 @@ def replace_batch_norm(model: nn.Module) -> None:
                 setattr(module, name, ChannelNorm(child.num_features))
 
 
+class ActivationCheckpoint:
+    """Per-submodule activation checkpointing for the visual frontend and Conformer encoder."""
+
+    def __init__(self, encoder: nn.Module, enabled: bool = False, frontend: nn.Module | None = None):
+        self.encoder = encoder
+        self.frontend = frontend
+        self.enabled = False
+        self.regions = 0
+        self.wrapped_calls = 0
+        self._originals: list[tuple[nn.Module, Any]] = []
+        if enabled:
+            self.enable()
+
+    def _layers(self) -> list[nn.Module]:
+        return list(getattr(self.encoder, "encoders", []))
+
+    @staticmethod
+    def _checkpointable(module: nn.Module, args: tuple[Any, ...], trainable: bool) -> bool:
+        return module.training and torch.is_grad_enabled() and (
+            trainable or any(torch.is_tensor(arg) and arg.requires_grad for arg in args)
+        )
+
+    @staticmethod
+    def _check_no_batch_norm(module: nn.Module) -> None:
+        kinds = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
+        if any(isinstance(child, kinds) for child in module.modules()):
+            raise ValueError("activation checkpointing requires frame-wise normalisation, not BatchNorm")
+
+    @staticmethod
+    def _check_no_dropout(module: nn.Module) -> None:
+        kinds = (nn.Dropout, nn.Dropout1d, nn.Dropout2d, nn.Dropout3d, nn.AlphaDropout, nn.FeatureAlphaDropout)
+        if any(isinstance(child, kinds) and child.p > 0 for child in module.modules()):
+            raise ValueError("activation checkpointing does not cover dropout inside a checkpointed region")
+
+    def _validate_region(self, module: nn.Module) -> None:
+        self._check_no_batch_norm(module)
+        self._check_no_dropout(module)
+
+    def _wrap_direct(self, module: nn.Module) -> None:
+        forward = module.forward
+        trainable = any(param.requires_grad for param in module.parameters())
+
+        def wrapped(*args: Any, _module: nn.Module = module, _forward: Any = forward,
+                    _trainable: bool = trainable, **kwargs: Any):
+            if not self._checkpointable(_module, args, _trainable):
+                return _forward(*args, **kwargs)
+            self.wrapped_calls += 1
+            return checkpoint(_forward, *args, use_reentrant=False, preserve_rng_state=False, **kwargs)
+
+        self._originals.append((module, forward))
+        self.regions += 1
+        module.forward = wrapped
+
+    def _wrap_feed_forward(self, module: nn.Module) -> None:
+        forward = module.forward
+        trainable = any(param.requires_grad for param in module.parameters())
+
+        def hidden(x, _module: nn.Module = module):
+            return torch.relu(_module.w_1(x))
+
+        def wrapped(x, _module: nn.Module = module, _forward: Any = forward,
+                    _trainable: bool = trainable):
+            if not self._checkpointable(_module, (x,), _trainable):
+                return _forward(x)
+            self.wrapped_calls += 1
+            hidden_out = checkpoint(hidden, x, use_reentrant=False, preserve_rng_state=False)
+            return _module.w_2(_module.dropout(hidden_out))
+
+        self._originals.append((module, forward))
+        self.regions += 1
+        module.forward = wrapped
+
+    def enable(self) -> None:
+        if self._originals:
+            return
+        direct_regions: list[nn.Module] = []
+        feed_forward_regions: list[nn.Module] = []
+        for layer in self._layers():
+            macaron = getattr(layer, "feed_forward_macaron", None)
+            if macaron is not None:
+                feed_forward_regions.append(macaron)
+            direct_regions.append(layer.self_attn)
+            conv = getattr(layer, "conv_module", None)
+            if conv is not None:
+                direct_regions.append(conv)
+            feed_forward_regions.append(layer.feed_forward)
+        if self.frontend is not None:
+            direct_regions.append(self.frontend.frontend3D)
+            trunk = self.frontend.trunk
+            for layer in (trunk.layer1, trunk.layer2, trunk.layer3, trunk.layer4):
+                for block in layer:
+                    direct_regions.append(block)
+        for module in direct_regions:
+            self._validate_region(module)
+        for module in feed_forward_regions:
+            self._check_no_batch_norm(module)
+        for module in feed_forward_regions:
+            self._wrap_feed_forward(module)
+        for module in direct_regions:
+            self._wrap_direct(module)
+        self.enabled = True
+
+    def disable(self) -> None:
+        for module, forward in self._originals:
+            module.forward = forward
+        self._originals.clear()
+        self.enabled = False
+
+
 class Model(nn.Module):
     def __init__(self, auto_avsr: str, config: dict):
         super().__init__()
@@ -338,11 +448,17 @@ def main() -> None:
     parser.add_argument("--max-hours", type=float, default=12)
     parser.add_argument("--limit", type=int, help="smoke test: use this many training clips")
     parser.add_argument("--device", default="mps")
+    parser.add_argument("--fused-optim", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--activation-checkpointing", action="store_true")
     args = parser.parse_args()
 
     torch.manual_seed(0)
     random.seed(0)
     config, model = build(args.auto_avsr, args.size, args.recipe, args.units, args.teacher is not None)
+    config["fused_optim"] = args.fused_optim
+    config["activation_checkpointing"] = args.activation_checkpointing
+    if args.activation_checkpointing:
+        model.activation_checkpoint = ActivationCheckpoint(model.encoder, enabled=True, frontend=model.frontend)
     from datamodule.transforms import AdaptiveTimeMask
     from espnet.nets.pytorch_backend.transformer.label_smoothing_loss import LabelSmoothingLoss
 
@@ -356,7 +472,8 @@ def main() -> None:
     model.to(args.device).train()
     mask_time = AdaptiveTimeMask(10, 25)
     smoothing = LabelSmoothingLoss(len(config["vocab"]), -1, 0.1, False)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.03, betas=(0.9, 0.98))
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.03, betas=(0.9, 0.98),
+                                  fused=args.fused_optim)
     warmup, total = args.warmup_epochs * steps, args.epochs * steps
 
     def rate(step: int) -> float:
