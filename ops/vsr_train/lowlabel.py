@@ -170,6 +170,29 @@ class FrameGroupNorm(nn.Module):
         return y.reshape(b, t, c, h, w).transpose(1, 2)
 
 
+class SpatialMaxPool3d(nn.Module):
+    """MaxPool3d for a temporal kernel of one, evaluated as spatial 2D pooling.
+
+    PyTorch MPS does not implement max_pool3d_with_indices. auto_avsr's frontend only
+    pools space, never time, so reshaping each frame into a MaxPool2d problem is exact
+    and keeps the whole operation on the training device.
+    """
+
+    def __init__(self, kernel_size, stride, padding):
+        super().__init__()
+        if kernel_size[0] != 1 or stride[0] != 1 or padding[0] != 0:
+            raise ValueError("SpatialMaxPool3d only handles pooling that does not cross frames")
+        self.kernel_size = kernel_size[1:]
+        self.stride = stride[1:]
+        self.padding = padding[1:]
+
+    def forward(self, x):
+        b, c, t, h, w = x.shape
+        y = x.transpose(1, 2).reshape(b * t, c, h, w)
+        y = F.max_pool2d(y, self.kernel_size, self.stride, self.padding)
+        return y.reshape(b, t, c, y.shape[-2], y.shape[-1]).transpose(1, 2)
+
+
 class ChannelNorm(nn.Module):
     """LayerNorm over the channels of (B,C,T)."""
 
@@ -310,6 +333,8 @@ class Model(nn.Module):
         dim, heads, units, blocks, decoder_blocks = SIZES[config["size"]]
         vocab = len(config["vocab"])
         self.frontend = video_resnet()
+        pool = self.frontend.frontend3D[-1]
+        self.frontend.frontend3D[-1] = SpatialMaxPool3d(pool.kernel_size, pool.stride, pool.padding)
         self.proj = nn.Linear(512, dim)
         self.encoder = ConformerEncoder(attention_dim=dim, attention_heads=heads, linear_units=units,
                                         num_blocks=blocks, cnn_module_kernel=31)
@@ -332,21 +357,55 @@ class Model(nn.Module):
 
 def build(auto_avsr: str, size: str, recipe: str, units: str, teacher: bool) -> tuple[dict, Model]:
     config: dict[str, Any] = {"size": size, "recipe": recipe, "units": units, "teacher": teacher, **RECIPES[recipe]}
+    config["input_view"] = "video"
     config["vocab"] = vocabulary(units, config["decoder"])
     return config, Model(auto_avsr, config)
 
 
+def load_view_rows(root: Path, view: str = "video") -> list[dict]:
+    """Read one modality training-view manifest written by grid_modality.py."""
+    path = root / "modality" / "views" / f"{view}.jsonl"
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing; run ops/vsr_train/grid_modality.py after grid_prepare.py")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    required = {"id", "speaker", "split", "source_row", "input_modality", "role", "text"}
+    for row in rows:
+        missing = required - row.keys()
+        if missing:
+            raise SystemExit(f"{path} row {row.get('id', '<unknown>')} misses {sorted(missing)}")
+        if row["input_modality"] != view:
+            raise SystemExit(f"{path} row {row['id']} has input_modality {row['input_modality']!r}")
+    return rows
+
+
 class Data:
-    def __init__(self, root: Path, teacher: Path | None):
+    def __init__(self, root: Path, teacher: Path | None, input_view: str = "video"):
         self.video, self.teacher = {}, {}
         self.splits: dict[str, list[dict]] = {"train": [], "seen": [], "unseen": []}
+        views = load_view_rows(root, input_view)
+        by_speaker: dict[int, list[dict]] = {}
+        for view in views:
+            by_speaker.setdefault(int(view["speaker"]), []).append(view)
         for index in sorted(root.glob("s*/index.jsonl")):
             rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
             speaker = rows[0]["speaker"]
             self.video[speaker] = np.load(index.parent / "video.npy")
-            for row in rows:
+            source_rows = {row["id"]: row for row in rows}
+            selected: list[dict] = []
+            seen_ids: set[str] = set()
+            for view in by_speaker.get(int(speaker), []):
+                if view["id"] in seen_ids:
+                    raise SystemExit(f"duplicate {input_view} view row {view['id']}")
+                seen_ids.add(view["id"])
+                row = source_rows.get(view["id"])
+                if row is None:
+                    raise SystemExit(f"{input_view} view row {view['id']} is absent from {index}")
+                if row["row"] != view["source_row"] or row["split"] != view["split"] or int(row["speaker"]) != int(view["speaker"]):
+                    raise SystemExit(f"{input_view} view row {view['id']} does not match {index}")
+                selected.append(row)
+            for row in selected:
                 self.splits[row["split"]].append(row)
-            if teacher is not None and any(row["split"] == "train" for row in rows):
+            if teacher is not None and any(row["split"] == "train" for row in selected):
                 self.teacher[speaker] = np.load(teacher / f"s{speaker}.npy")
 
 
@@ -492,7 +551,8 @@ def main() -> None:
         first = state["epoch"]
     parameters = sum(p.numel() for p in model.parameters())
     print(f"RUN size={args.size} recipe={args.recipe} units={args.units} teacher={config['teacher']} "
-          f"params={parameters / 1e6:.1f}M clips={len(train)} steps/epoch={steps} from_epoch={first}", flush=True)
+          f"input_view={config['input_view']} params={parameters / 1e6:.1f}M clips={len(train)} "
+          f"steps/epoch={steps} from_epoch={first}", flush=True)
 
     began = time.time()
     for epoch in range(first, args.epochs):

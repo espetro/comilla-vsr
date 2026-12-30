@@ -71,6 +71,16 @@ class LowLabel(unittest.TestCase):
         other[:, :, 3] += 100  # the convolution reaches one frame back, so compare frames 0 and 1
         torch.testing.assert_close(model(clip)[:, :, :2], model(other)[:, :, :2])
 
+    def test_spatial_max_pool_matches_max_pool3d_without_time_overlap(self):
+        clip = torch.randn(2, 3, 5, 9, 10)
+        reference = torch.nn.MaxPool3d((1, 3, 3), stride=(1, 2, 2), padding=(0, 1, 1))(clip)
+        pooled = lowlabel.SpatialMaxPool3d((1, 3, 3), stride=(1, 2, 2), padding=(0, 1, 1))(clip)
+        torch.testing.assert_close(pooled, reference)
+
+    def test_spatial_max_pool_rejects_time_overlap(self):
+        with self.assertRaises(ValueError):
+            lowlabel.SpatialMaxPool3d((3, 3, 3), stride=(1, 2, 2), padding=(0, 1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
