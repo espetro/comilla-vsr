@@ -170,6 +170,29 @@ class FrameGroupNorm(nn.Module):
         return y.reshape(b, t, c, h, w).transpose(1, 2)
 
 
+class SpatialMaxPool3d(nn.Module):
+    """MaxPool3d for a temporal kernel of one, evaluated as spatial 2D pooling.
+
+    PyTorch MPS does not implement max_pool3d_with_indices. auto_avsr's frontend only
+    pools space, never time, so reshaping each frame into a MaxPool2d problem is exact
+    and keeps the whole operation on the training device.
+    """
+
+    def __init__(self, kernel_size, stride, padding):
+        super().__init__()
+        if kernel_size[0] != 1 or stride[0] != 1 or padding[0] != 0:
+            raise ValueError("SpatialMaxPool3d only handles pooling that does not cross frames")
+        self.kernel_size = kernel_size[1:]
+        self.stride = stride[1:]
+        self.padding = padding[1:]
+
+    def forward(self, x):
+        b, c, t, h, w = x.shape
+        y = x.transpose(1, 2).reshape(b * t, c, h, w)
+        y = F.max_pool2d(y, self.kernel_size, self.stride, self.padding)
+        return y.reshape(b, t, c, y.shape[-2], y.shape[-1]).transpose(1, 2)
+
+
 class ChannelNorm(nn.Module):
     """LayerNorm over the channels of (B,C,T)."""
 
@@ -310,6 +333,8 @@ class Model(nn.Module):
         dim, heads, units, blocks, decoder_blocks = SIZES[config["size"]]
         vocab = len(config["vocab"])
         self.frontend = video_resnet()
+        pool = self.frontend.frontend3D[-1]
+        self.frontend.frontend3D[-1] = SpatialMaxPool3d(pool.kernel_size, pool.stride, pool.padding)
         self.proj = nn.Linear(512, dim)
         self.encoder = ConformerEncoder(attention_dim=dim, attention_heads=heads, linear_units=units,
                                         num_blocks=blocks, cnn_module_kernel=31)
