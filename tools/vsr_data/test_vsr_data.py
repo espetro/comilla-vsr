@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["mediapipe==1.5.0", "numpy>=2,<3", "sentencepiece>=0.2,<0.3"]
+# dependencies = ["mediapipe==1.5.0", "numpy>=2,<3", "opencv-python-headless==4.10.0.84", "sentencepiece>=0.2,<0.3"]
 # ///
 """uv run tools/vsr_data/test_vsr_data.py
 
@@ -953,8 +953,8 @@ class DatasetManifest(unittest.TestCase):
 
     def test_suite_fills_from_the_held_out_split_and_empties_again(self):
         speakers = [s for s in (f"s{i}" for i in range(200)) if self.is_test("Fixture", s)][:2]
-        self.add("a", real=True, speaker_id=speakers[0])
-        self.add("b", real=True, speaker_id=speakers[1])
+        self.add("a", real=True, speaker_id=speakers[0], caption_kind="subs")
+        self.add("b", real=True, speaker_id=speakers[1], caption_kind="subs")
         path = self.suite(min_clips=2, min_speakers=2)
         data = dm.write_suite(self.build(), self.root, path)
         self.assertEqual(data["status"], "ready")
@@ -968,6 +968,26 @@ class DatasetManifest(unittest.TestCase):
         data = dm.write_suite(self.build(), self.root, path)
         self.assertEqual(data["status"], "insufficient-data")
         self.assertFalse(clips.exists())
+
+    def test_manual_reference_speaker_groups_are_reserved_for_test(self):
+        self.add("auto", speaker_id="shared", caption_kind="auto")
+        self.add("manual", speaker_id="shared", caption_kind="subs")
+        dataset = self.build()
+        splits = {c["id"]: c["split"] for c in dataset["clips"]}
+        self.assertEqual(splits, {"fixture/auto": "test", "fixture/manual": "test"})
+
+    def test_rights_reservation_metadata_flows_into_clip_rows(self):
+        self.add("licensed")
+        self.add("other", source="Toy")
+        rights = self.tmp / "rights.json"
+        rights.write_text(json.dumps({"sources": {"Fixture": {
+            "rights_basis": "licence", "tdm_reservation": "not-reserved"}}}))
+        dataset = dm.build(self.root, self.register, rights)
+        rows = {c["id"].split("/", 1)[1]: c for c in dataset["clips"]}
+        self.assertEqual(rows["licensed"]["rights_basis"], "licence")
+        self.assertEqual(rows["licensed"]["tdm_reservation"], "not-reserved")
+        self.assertEqual(rows["other"]["rights_basis"], "unknown")
+        self.assertEqual(rows["other"]["tdm_reservation"], "unknown")
 
     def test_the_gate_holds_back_toy_and_recognised_references(self):
         def clip(**changes):

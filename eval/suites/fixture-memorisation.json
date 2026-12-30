@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-memorisation",
+  "title": "Fixture memorisation: control-probe plumbing",
+  "metric": "memorisation_rate",
+  "references": "../fixtures/metrics/memorisation-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/memorisation-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "max_memorisation_rate": 0.5
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}

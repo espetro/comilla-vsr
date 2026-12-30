@@ -14,9 +14,19 @@ Manifest fields
                   ``accepted``, ``research-only``, ``candidate``. A
                   ``shipping-gate`` suite must be ``accepted``.
 ``lang``          language of the references (``en``, ``es``, ...).
-``metric``        ``wer`` or ``cer``; defaults to the language default.
+``metric``        ``wer``, ``cer``, ``per``, ``label_quality``,
+                  ``data_yield``, ``speaker_diversity``,
+                  ``silence_hallucination_rate``, ``crop_agreement`` or
+                  ``memorisation_rate``; defaults to the language default.
 ``clips_dir``     directory of clips, relative to the manifest.
 ``references``    JSONL file with one ``{"id", "text"}`` row per clip.
+                  Observation metrics may also use per-row metadata:
+                  ``speaker``, ``clip_seconds``, ``accepted``, ``source``,
+                  ``source_video_id``, ``source_video_hours``, ``caption_kind``,
+                  ``language``, ``speech_mode``, ``rights_basis``,
+                  ``tdm_reservation``, ``pair_id``, ``crop_variant``,
+                  ``silence_probe``, ``memorisation_probe`` and
+                  ``memorisation_reference``.
 ``backend``       ``{"kind": "fixture"|"command", ...}``.
 ``thresholds``    ``{"max_wer": 0.4}`` style bounds for the gate verdict.
                   Latency bounds are opt-in: ``max_window_latency_ms_37``
@@ -33,6 +43,8 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .metrics import METRICS
 
 PROVENANCE_STATUSES = ("accepted", "research-only", "candidate")
 SUITE_KINDS = ("app-smoke", "research-reference", "runtime-parity", "shipping-gate")
@@ -128,6 +140,9 @@ def load_manifest(path: Path) -> Suite:
     refs = base / str(_require(data, "references", path))
 
     thresholds = {str(k): float(v) for k, v in (data.get("thresholds") or {}).items()}
+    metric = str(data.get("metric", ""))
+    if metric and metric not in METRICS:
+        raise ManifestError(f"{path}: unknown metric {metric!r}; expected one of {METRICS}")
 
     compare_data = data.get("compare")
     compare: Backend | None = None
@@ -155,7 +170,7 @@ def load_manifest(path: Path) -> Suite:
         provenance_status=status,
         provenance_register=str(provenance.get("register", "")),
         lang=str(data.get("lang", "en")),
-        metric=str(data.get("metric", "")),
+        metric=metric,
         clips_dir=clips,
         references=refs,
         backend=Backend(
@@ -173,12 +188,12 @@ def load_manifest(path: Path) -> Suite:
     )
 
 
-def load_reference_rows(path: Path) -> dict[str, str]:
-    """Read a references JSONL file into ``{clip_id: reference_text}``."""
+def load_reference_metadata(path: Path) -> dict[str, dict]:
+    """Read reference rows with their optional metadata intact."""
     path = Path(path)
     if not path.exists():
         raise ManifestError(f"references file not found: {path}")
-    rows: dict[str, str] = {}
+    rows: dict[str, dict] = {}
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         line = line.strip()
         if not line or line.startswith("#"):
@@ -189,8 +204,13 @@ def load_reference_rows(path: Path) -> dict[str, str]:
             raise ManifestError(f"{path}:{number}: invalid JSON: {exc}") from exc
         if "id" not in row or "text" not in row:
             raise ManifestError(f"{path}:{number}: row needs 'id' and 'text'")
-        rows[str(row["id"])] = str(row["text"])
+        rows[str(row["id"])] = row
     return rows
+
+
+def load_reference_rows(path: Path) -> dict[str, str]:
+    """Read a references JSONL file into ``{clip_id: reference_text}``."""
+    return {clip_id: str(row["text"]) for clip_id, row in load_reference_metadata(path).items()}
 
 
 def sha256_file(path: Path) -> str:

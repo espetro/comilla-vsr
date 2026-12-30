@@ -1,0 +1,3 @@
+{"id":"fixture-01","text":"accepted clip one","accepted":true,"clip_seconds":30,"source_video_id":"source-a","source_video_hours":1.0,"source":"fixture-source-a"}
+{"id":"fixture-02","text":"accepted clip two","accepted":true,"clip_seconds":45,"source_video_id":"source-a","source_video_hours":1.0,"source":"fixture-source-a"}
+{"id":"fixture-03","text":"rejected candidate","accepted":false,"clip_seconds":60,"source_video_id":"source-b","source_video_hours":2.0,"source":"fixture-source-b"}

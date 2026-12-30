@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "checked_at": "2026-12-30",
+  "statuses": {
+    "reserved": "the host carries machine-readable disallow or access-reservation evidence relevant to bulk collection",
+    "not-reserved": "no machine-readable reservation was found in the cited evidence",
+    "unknown": "evidence could not be fetched or does not answer the question"
+  },
+  "sources": {
+    "YouTube-Commons": {
+      "rights_basis": "licence",
+      "tdm_reservation": "reserved",
+      "evidence": "https://www.youtube.com/robots.txt",
+      "note": "YouTube robots.txt disallows API, get_video, timedtext and youtubei paths used for bulk collection. The corpus and videos are still used under their CC BY licence chain, not under the EU Article 4 exception, so this reservation is recorded rather than blocking the rows."
+    },
+    "Casa Rosada (Argentina presidency)": {
+      "rights_basis": "licence",
+      "tdm_reservation": "reserved",
+      "evidence": "https://www.youtube.com/robots.txt",
+      "note": "The measured distribution path is YouTube. The licence scope itself remains written-clarification required."
+    },
+    "Senado de España open-data transcripts": {
+      "rights_basis": "licence",
+      "tdm_reservation": "reserved",
+      "evidence": "https://www.senado.es/robots.txt",
+      "note": "robots.txt sets a 60 second crawl delay and disallows stream paths. Open-data transcripts remain CC BY 4.0 with attribution; video remains clarification-required."
+    },
+    "Congreso de los Diputados": {
+      "rights_basis": "licence",
+      "tdm_reservation": "not-reserved",
+      "evidence": "https://www.congreso.es/robots.txt",
+      "note": "The 2026-12-29 Spain report found no robots disallow for video or stream paths and no crawl-delay, though the site returns 403 to some non-browser clients. Copyright permission remains clarification-required."
+    },
+    "Alþingi": {
+      "rights_basis": "statute",
+      "tdm_reservation": "unknown",
+      "evidence": "https://www.althingi.is/robots.txt",
+      "note": "robots.txt points automated collection to the XML service and sets a crawl delay. Whether that is an Article 4(3) rights reservation is unresolved; video itself is not covered by the XML service and remains clarification-required."
+    },
+    "Câmara dos Deputados": {
+      "rights_basis": "statute",
+      "tdm_reservation": "reserved",
+      "evidence": "https://vod.camara.leg.br/robots.txt",
+      "note": "The clean video host disallows all agents. Portal text, transcripts and API data remain accepted with attribution; video access is unresolved."
+    },
+    "DVIDS": {
+      "rights_basis": "statute",
+      "tdm_reservation": "unknown",
+      "evidence": "https://www.dvidshub.net/robots.txt",
+      "note": "The US statutory research could not reliably retrieve robots.txt because the endpoint redirects inconsistently. Copyright is public-domain for US Government visual information, subject to per-asset exceptions."
+    },
+    "Voice of America language services": {
+      "rights_basis": "statute",
+      "tdm_reservation": "reserved",
+      "evidence": "https://www.youtube.com/robots.txt",
+      "note": "Sampled bulk access is YouTube-mediated. VOA-produced material is public domain, but the platform access constraint is recorded separately."
+    },
+    "Italian Government (governo.it) video": {
+      "rights_basis": "licence",
+      "tdm_reservation": "reserved",
+      "evidence": "https://www.youtube.com/robots.txt",
+      "note": "Sampled Palazzo Chigi access is YouTube-mediated. Per-item CC BY permission, not Article 4, is the use basis."
+    }
+  }
+}

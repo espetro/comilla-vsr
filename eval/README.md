@@ -39,6 +39,7 @@ python3 eval/run.py run --suite fixture-smoke --dry-run   # score, write nothing
 python3 eval/run.py run --suite fixture-smoke         # score, append a record
 python3 eval/run.py run --suite fixture-smoke --per-clip  # one line per clip
 python3 eval/run.py run --suite vsr-eval-grid --per-clip  # labeled GRID, needs prepare.sh
+python3 eval/run.py run --suite fixture-per --dry-run     # observability-metric plumbing
 python3 eval/run.py records --suite fixture-smoke     # what has been recorded
 ```
 
@@ -102,6 +103,22 @@ When a manifest has a `compare` block, the harness runs both backends over the s
 
 Latency bounds are opt-in threshold keys: `max_window_latency_ms_37` caps the candidate backend's mean `window_latency_ms` at T=37, `max_compare_window_latency_ms_73` caps the compare backend's, and dropping the `_<T>` suffix bounds every reported window length. They apply to the per-T means the sidecar reports, fail the run when exceeded, and fail when a declared window length was never reported. Records evaluated against a bound gain a `window_latency_thresholds` column with the observed means. See `docs/eval-plan.md` for the MLX budget these keys enforce.
 
+### Observability metrics and reference metadata
+
+Reference rows may carry metadata beyond `id` and `text`. The harness uses these fields for the S8 diagnostics:
+
+- `per` scores whitespace-separated phoneme references. It does not turn orthographic text into phonemes.
+- `label_quality` expects the backend to emit teacher or bootstrap text. Rows need `caption_kind`; `language` is optional and defaults to the suite language. Records add breakdowns by caption kind and language.
+- `data_yield` rows need `accepted`, `clip_seconds`, `source_video_id`, `source_video_hours` and `source`. Records add the corpus ratio and `data_yield_by_source`.
+- `speaker_diversity` rows need `speaker`. Clip seconds are used when every row has positive `clip_seconds`; otherwise clips are counted. When speaker metadata exists, other suites also record a best-effort speaker summary.
+- `silence_hallucination_rate` uses rows with `silence_probe: true` and an empty reference.
+- `crop_agreement` compares hypotheses across rows sharing `pair_id` with different `crop_variant` values.
+- `memorisation_rate` uses rows with `memorisation_probe: true`. `memorisation_reference` is the target training text when present; otherwise the row reference is the target.
+
+Every record includes `silent_vs_audible` and `article4_reservations`. `speech_mode` must be `audible` or `silent` when present; missing values stay `unknown`. `tdm_reservation` must be `reserved`, `not-reserved` or `unknown`, and `rights_basis` is counted with it by source. A shipping-gate row whose basis is `tdm-exception` or `eu-tdm-exception` fails unless the reservation is `not-reserved`. Licensed and statutory rows are recorded without that block because their use does not depend on Article 4.
+
+The fixture suites `fixture-per`, `fixture-label-quality`, `fixture-data-yield`, `fixture-speaker-diversity`, `fixture-silence-hallucination`, `fixture-crop-agreement` and `fixture-memorisation` exercise these paths with synthetic metadata. Their scores are plumbing checks only.
+
 ## Score records
 
 One JSONL row per run, appended to `eval/results.jsonl`:
@@ -114,7 +131,7 @@ One JSONL row per run, appended to `eval/results.jsonl`:
  "threshold": 0.34, "verdict": "pass", "dry_run": false}
 ```
 
-A parity suite adds `compare_command`, `compare_model_hash`, `compare_value` and `compare_reference_units`. When both backends emit the sidecar it also records `argmax_agreement`, `window_latency_ms`, `compare_window_latency_ms`, and `greedy_wer_delta`. A run with a real backend also records `latency_ms_mean` and `latency_ms_max`.
+A parity suite adds `compare_command`, `compare_model_hash`, `compare_value` and `compare_reference_units`. When both backends emit the sidecar it also records `argmax_agreement`, `window_latency_ms`, `compare_window_latency_ms`, and `greedy_wer_delta`. A run with a real backend also records `latency_ms_mean` and `latency_ms_max`. Observability runs add the metric-specific fields listed above, and every run adds `silent_vs_audible` and `article4_reservations`.
 
 `model_hash` and `dataset_hash` are what make a number reproducible later. `model_hash` is the SHA-256 of the model file the backend was pointed at. `dataset_hash` covers every clip byte plus the references file, so a changed clip or a changed transcript changes the hash. `command` is the exact backend invocation. `normalization` is the version of the normalization that produced the number.
 
@@ -135,8 +152,9 @@ Cross-version comparison needs the migration note to say it is allowed. Absent t
 1. Write the provenance row in `docs/provenance-register.md` before any clip lands.
 2. Create `eval/datasets/<suite-id>/` with `clips/` and `references.jsonl`.
 3. Write `eval/suites/<suite-id>.json`.
-4. Run it with `--dry-run` where the backend allows, then for real.
-5. Commit the manifest, the material and the provenance row together.
+4. Put speaker, caption, speech-mode, yield, crop, probe and rights metadata in the reference rows when the suite needs those diagnostics.
+5. Run it with `--dry-run` where the backend allows, then for real.
+6. Commit the manifest, the material and the provenance row together.
 
 ## What the harness does not do
 

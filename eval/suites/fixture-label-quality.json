@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-label-quality",
+  "title": "Fixture label quality: teacher-error plumbing",
+  "metric": "label_quality",
+  "references": "../fixtures/metrics/label-quality-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/label-quality-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "max_label_quality": 0.2
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}

@@ -52,9 +52,9 @@ Synthetic data is training input only. Its provenance is documented in the regis
 
 | Issue | What | Status |
 |---|---|---|
-| #13 | Close observability gaps, add memorisation check, populate the shipping gate | not started |
+| #13 | Close observability gaps, add memorisation check, populate the shipping gate | implemented on `feat/harness-metrics-s8` |
 
-`shipping-permissive-v1` has never run: 0 eligible clips, 0 eligible speakers. It is the only suite whose verdict can gate a release.
+`shipping-permissive-v1` now has 50 eligible clips from 25 speakers. It still has no verdict because there is no permissive candidate checkpoint. The current app checkpoint has an informational 37.3607% WER reference score on the same held-out clips.
 
 ### Automation
 

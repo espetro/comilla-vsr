@@ -1,6 +1,6 @@
 # English base model
 
-Updated 2026-12-28.
+Updated 2026-12-30.
 
 ## Goal
 
@@ -29,7 +29,7 @@ Published visual-only WER on LRS3, from [the scaling study](../research/2026-12-
 | VALLR (phonemes) | 2025 | 30 | language model tuned on text | 18.7% |
 | USR 2.0 | 2026 | 30 to 656 | 1,729 to 2,649 h self-supervised | 12.6 to 26.4% |
 
-LRS3 is research-only for us, so the target should be measured on our own English held-out set. The English model already in the app is the 19.1% auto_avsr checkpoint. It stays research-only and is used as a yardstick on the same clips, never as a teacher or starting weights.
+LRS3 is research-only for us, so the target is measured on our own English held-out set. The English model already in the app is the auto_avsr checkpoint whose published LRS3 figure is 19.1%. On 2026-12-30 the harness scored that compiled MLX checkpoint at 37.3607% corpus WER on our 50-clip accepted manual-caption held-out set. The two numbers are not comparable because the datasets differ. The 37.3607% figure is the target yardstick here. The checkpoint stays research-only and is never a teacher or starting weights.
 
 Proposed gates, not yet confirmed: first, within 17 points of the app's model on that set, which is the published gap between the 433 h and 3,448 h auto_avsr models; then within 5 points.
 
@@ -59,6 +59,6 @@ Spelling to phonemes: the CMU dictionary is the likely English source. Words it 
 
 Phonemes to words: either a pronunciation lexicon with an n-gram language model, which is small and predictable, or a small Apache-2.0 language model tuned on phoneme and text pairs.
 
-Measurement: add phoneme error rate to the harness in `eval/`, so it is scored the same way WER is.
+Measurement: phoneme error rate now exists in the harness with a fixture suite. A real PER suite still needs the inventory decision and phoneme references; the harness does not infer phonemes from orthographic text.
 
 App: a new token set changes the ONNX export and both decoders, and a language model adds to the download. The current int8 encoder is about 200 MB.

@@ -23,6 +23,7 @@ download and no network.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -30,11 +31,20 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .metrics import ErrorCounts, aggregate, error_rate, metric_name
-from .normalization import NORMALIZATION_VERSION
+from .metrics import (
+    ERROR_RATE_METRICS,
+    ErrorCounts,
+    aggregate,
+    error_rate,
+    error_rate_for_metric,
+    longest_verbatim_units,
+    metric_name,
+    sequence_similarity,
+)
+from .normalization import NORMALIZATION_VERSION, normalize
 from .records import append_record as append_record_impl
 from .records import read_records as read_records_impl
-from .suites import Suite, dataset_hash, load_reference_rows, sha256_file
+from .suites import Suite, dataset_hash, load_reference_metadata, load_reference_rows, sha256_file
 
 CLIP_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".avi", ".gray")
 EVAL_SIDECAR_PREFIX = "COMILLA_EVAL "
@@ -349,10 +359,324 @@ def _model_hash(backend, suite: Suite) -> str:
         path = Path(declared)
         if not path.is_absolute():
             path = suite.path.parent / path
-        if path.exists():
+        if path.is_file():
+            token_table = path.with_suffix(".txt")
+            if path.suffix == ".safetensors" and token_table.is_file():
+                joined = "\n".join(sha256_file(part) for part in (path, token_table))
+                return hashlib.sha256(joined.encode()).hexdigest()
             return sha256_file(path)
+        # MLX model arguments are prefixes: <prefix>.safetensors plus the
+        # <prefix>.txt token table. Hash both, because either one changes the model.
+        packed = [path.with_suffix(".safetensors"), path.with_suffix(".txt")]
+        if all(part.is_file() for part in packed):
+            joined = "\n".join(sha256_file(part) for part in packed)
+            return hashlib.sha256(joined.encode()).hexdigest()
         return f"missing:{declared}"
     return "backend:" + backend.describe()
+
+
+def _pair_error_rate(
+    metric: str, reference: str, hypothesis: str, lang: str, version: str
+) -> tuple[str, float, ErrorCounts]:
+    """Score one pair under an error-rate metric, or the language default for observation metrics."""
+    if metric in ERROR_RATE_METRICS:
+        return error_rate_for_metric(metric, reference, hypothesis, lang, version)
+    return error_rate(reference, hypothesis, lang, version)
+
+
+def _silence_hallucination(
+    results: list[ClipResult], metadata: dict[str, dict], lang: str, version: str
+) -> tuple[float, dict]:
+    """Fraction of explicit no-speech probes whose normalized hypothesis is non-empty."""
+    probes: list[tuple[ClipResult, bool]] = []
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        if row.get("silence_probe") is not True:
+            continue
+        if normalize(result.reference, lang, version).strip():
+            raise BackendError(f"silence probe {result.clip_id} must have an empty reference")
+        hallucinated = bool(normalize(result.hypothesis, lang, version).strip())
+        probes.append((result, hallucinated))
+    if not probes:
+        raise BackendError("silence_hallucination_rate needs rows with 'silence_probe': true")
+    hallucinations = sum(1 for _result, hallucinated in probes if hallucinated)
+    value = hallucinations / len(probes)
+    return value, {
+        "silence_probes": len(probes),
+        "silence_hallucinations": hallucinations,
+    }
+
+
+def _speaker_diversity(results: list[ClipResult], metadata: dict[str, dict]) -> tuple[float, dict]:
+    """Top-speaker share, with distinct-speaker count recorded alongside it."""
+    rows: list[dict] = []
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        speaker = str(row.get("speaker", "")).strip()
+        if not speaker:
+            raise BackendError(f"speaker_diversity needs reference metadata 'speaker' for {result.clip_id}")
+        rows.append(row)
+    durations = [float(row.get("clip_seconds", 0.0) or 0.0) for row in rows]
+    use_seconds = all(duration > 0 for duration in durations)
+    totals: dict[str, float] = {}
+    for row, duration in zip(rows, durations):
+        speaker = str(row["speaker"])
+        totals[speaker] = totals.get(speaker, 0.0) + (duration if use_seconds else 1.0)
+    total = sum(totals.values())
+    if total <= 0:
+        raise BackendError("speaker_diversity has no clips to measure")
+    top_share = max(totals.values()) / total
+    return top_share, {
+        "speaker_count": len(totals),
+        "top_speaker_share": round(top_share, 6),
+        "speaker_diversity_basis": "clip_seconds" if use_seconds else "clips",
+    }
+
+
+def _data_yield(results: list[ClipResult], metadata: dict[str, dict]) -> tuple[float, dict]:
+    """Accepted clip hours divided by the hours of the unique source videos.
+
+    The corpus-level value is the metric. ``data_yield_by_source`` keeps the same
+    ratio separable by dataset source, which is the number collection schedules need.
+    """
+    accepted_seconds = 0.0
+    sources: dict[str, float] = {}
+    video_source: dict[str, str] = {}
+    accepted_by_source: dict[str, float] = {}
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        missing = [
+            key
+            for key in ("accepted", "clip_seconds", "source_video_id", "source_video_hours")
+            if key not in row
+        ]
+        if missing:
+            raise BackendError(f"data_yield reference row {result.clip_id} misses {', '.join(missing)}")
+        dataset_source = str(row.get("source") or "unknown")
+        video = str(row["source_video_id"])
+        hours = float(row["source_video_hours"])
+        if hours <= 0:
+            raise BackendError(f"data_yield source_video_hours must be positive for {result.clip_id}")
+        if video in sources and abs(sources[video] - hours) > 1e-9:
+            raise BackendError(f"data_yield rows disagree on source_video_hours for {video}")
+        if video in video_source and video_source[video] != dataset_source:
+            raise BackendError(f"data_yield rows disagree on source for {video}")
+        sources[video] = hours
+        video_source[video] = dataset_source
+        if bool(row["accepted"]):
+            seconds = float(row["clip_seconds"])
+            if seconds < 0:
+                raise BackendError(f"data_yield clip_seconds must not be negative for {result.clip_id}")
+            accepted_seconds += seconds
+            accepted_by_source[dataset_source] = accepted_by_source.get(dataset_source, 0.0) + seconds
+    source_hours = sum(sources.values())
+    if source_hours <= 0:
+        raise BackendError("data_yield has no source video hours")
+    accepted_hours = accepted_seconds / 3600.0
+    value = accepted_hours / source_hours
+    videos_by_source: dict[str, list[str]] = {}
+    for video, dataset_source in video_source.items():
+        videos_by_source.setdefault(dataset_source, []).append(video)
+    by_source = {}
+    for dataset_source, videos in sorted(videos_by_source.items()):
+        hours = sum(sources[video] for video in videos)
+        accepted = accepted_by_source.get(dataset_source, 0.0) / 3600.0
+        by_source[dataset_source] = {
+            "accepted_hours": round(accepted, 6),
+            "source_video_hours": round(hours, 6),
+            "data_yield": round(accepted / hours, 6),
+        }
+    return value, {
+        "accepted_hours": round(accepted_hours, 6),
+        "source_video_hours": round(source_hours, 6),
+        "source_video_count": len(sources),
+        "data_yield_by_source": by_source,
+    }
+
+
+def _crop_agreement(
+    results: list[ClipResult], metadata: dict[str, dict], lang: str, version: str
+) -> tuple[float, dict]:
+    """Mean hypothesis similarity between crop variants of the same source clip.
+
+    Rows opt in with ``pair_id`` and ``crop_variant``. The metric is text-output
+    agreement under the same backend, not a pixel measurement.
+    """
+    pairs: dict[str, list[tuple[str, ClipResult]]] = {}
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        pair_id = str(row.get("pair_id", "")).strip()
+        variant = str(row.get("crop_variant", "")).strip()
+        if not pair_id or not variant:
+            raise BackendError(f"crop_agreement needs 'pair_id' and 'crop_variant' for {result.clip_id}")
+        pairs.setdefault(pair_id, []).append((variant, result))
+    if not pairs:
+        raise BackendError("crop_agreement needs at least one crop pair")
+    similarities: list[float] = []
+    comparisons = 0
+    incomplete: list[str] = []
+    for pair_id, variants in sorted(pairs.items()):
+        if len({variant for variant, _result in variants}) < 2:
+            incomplete.append(pair_id)
+            continue
+        ordered = sorted(variants)
+        for left in range(len(ordered)):
+            for right in range(left + 1, len(ordered)):
+                similarities.append(
+                    sequence_similarity(
+                        ordered[left][1].hypothesis,
+                        ordered[right][1].hypothesis,
+                        lang,
+                        version,
+                    )
+                )
+                comparisons += 1
+    if incomplete:
+        raise BackendError("crop_agreement pairs need two crop variants: " + ", ".join(incomplete[:5]))
+    if not similarities:
+        raise BackendError("crop_agreement produced no variant comparisons")
+    value = sum(similarities) / len(similarities)
+    return value, {
+        "crop_pairs": len(pairs),
+        "crop_variant_comparisons": comparisons,
+    }
+
+
+def _memorisation_rate(
+    results: list[ClipResult], metadata: dict[str, dict], lang: str, version: str
+) -> tuple[float, dict]:
+    """Share of memorisation probes whose normalized output exactly matches training text."""
+    probes: list[tuple[ClipResult, int, bool]] = []
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        if row.get("memorisation_probe") is not True:
+            continue
+        target_text = str(row.get("memorisation_reference", result.reference))
+        reference = normalize(target_text, lang, version).strip()
+        hypothesis = normalize(result.hypothesis, lang, version).strip()
+        if not reference:
+            raise BackendError(f"memorisation probe {result.clip_id} needs a non-empty target reference")
+        probes.append(
+            (
+                result,
+                longest_verbatim_units(target_text, result.hypothesis, lang, version),
+                reference == hypothesis,
+            )
+        )
+    if not probes:
+        raise BackendError("memorisation_rate needs rows with 'memorisation_probe': true")
+    exact = sum(1 for _result, _run, matched in probes if matched)
+    runs = [run for _result, run, _matched in probes]
+    return exact / len(probes), {
+        "memorisation_probes": len(probes),
+        "memorisation_exact_matches": exact,
+        "memorisation_longest_verbatim_max": max(runs),
+        "memorisation_longest_verbatim_mean": round(sum(runs) / len(runs), 6),
+    }
+
+
+def _silent_vs_audible(results: list[ClipResult], metadata: dict[str, dict]) -> dict:
+    """Corpus error-rate split by explicit speech-mode metadata.
+
+    Missing metadata stays visible as ``unknown`` rather than being guessed.
+    """
+    groups: dict[str, list[ClipResult]] = {"audible": [], "silent": [], "unknown": []}
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        mode = str(row.get("speech_mode", "unknown")).strip().lower()
+        if mode not in groups:
+            raise BackendError(
+                f"speech_mode for {result.clip_id} must be 'audible', 'silent' or absent, got {mode!r}"
+            )
+        groups[mode].append(result)
+    split: dict[str, dict] = {}
+    for mode, rows in groups.items():
+        if not rows:
+            continue
+        counts = aggregate([result.counts for result in rows if result.counts.reference_units > 0])
+        split[mode] = {
+            "clips": len(rows),
+            "reference_units": counts.reference_units,
+            "error_rate": round(counts.rate, 6) if counts.reference_units else None,
+        }
+    return split
+
+
+def _article4_reservations(results: list[ClipResult], metadata: dict[str, dict]) -> tuple[dict, list[str]]:
+    """Count machine-readable rights-reservation metadata by source.
+
+    ``rights_basis: "tdm-exception"`` is the only basis that depends on the EU
+    Article 4 exception. Those rows are blocked unless the reservation status is
+    explicitly ``not-reserved``. Licensed and statutory rows are recorded but
+    not blocked because they do not rely on Article 4.
+    """
+    sources: dict[str, dict[str, int]] = {}
+    blocked: list[str] = []
+    valid = {"reserved", "not-reserved", "unknown"}
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        source = str(row.get("source") or row.get("provenance_id") or "unknown")
+        status = str(row.get("tdm_reservation", "unknown")).strip().lower() or "unknown"
+        if status not in valid:
+            raise BackendError(
+                f"tdm_reservation for {result.clip_id} must be one of {sorted(valid)}, got {status!r}"
+            )
+        basis = str(row.get("rights_basis", "unknown")).strip().lower() or "unknown"
+        bucket = sources.setdefault(
+            source, {"reserved": 0, "not-reserved": 0, "unknown": 0, "rights_basis": {}}
+        )
+        bucket[status] += 1
+        basis_counts = bucket["rights_basis"]
+        basis_counts[basis] = basis_counts.get(basis, 0) + 1
+        if basis in {"tdm-exception", "eu-tdm-exception"} and status != "not-reserved":
+            blocked.append(f"{result.clip_id}: {source} relies on Article 4 but is {status}")
+    return sources, blocked
+
+
+def _label_quality_groups(
+    results: list[ClipResult], metadata: dict[str, dict], suite_lang: str
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Corpus WER grouped by caption kind and language for a label-quality suite."""
+    by_kind: dict[str, list[ErrorCounts]] = {}
+    by_language: dict[str, list[ErrorCounts]] = {}
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        kind = str(row.get("caption_kind", "")).strip()
+        if not kind:
+            raise BackendError(f"label_quality needs reference metadata 'caption_kind' for {result.clip_id}")
+        language = str(row.get("language") or suite_lang).strip() or suite_lang
+        by_kind.setdefault(kind, []).append(result.counts)
+        by_language.setdefault(language, []).append(result.counts)
+    return (
+        {kind: round(aggregate(counts).rate, 6) for kind, counts in sorted(by_kind.items())},
+        {language: round(aggregate(counts).rate, 6) for language, counts in sorted(by_language.items())},
+    )
+
+
+def _speaker_summary(results: list[ClipResult], metadata: dict[str, dict]) -> dict:
+    """Best-effort speaker counts for every suite, without making metadata mandatory."""
+    rows = []
+    for result in results:
+        row = metadata.get(result.clip_id, {})
+        if str(row.get("speaker", "")).strip():
+            rows.append(row)
+    if not rows:
+        return {}
+    durations = [float(row.get("clip_seconds", 0.0) or 0.0) for row in rows]
+    use_seconds = all(duration > 0 for duration in durations)
+    totals: dict[str, float] = {}
+    for row, duration in zip(rows, durations):
+        speaker = str(row["speaker"])
+        totals[speaker] = totals.get(speaker, 0.0) + (duration if use_seconds else 1.0)
+    total = sum(totals.values())
+    if total <= 0:
+        return {}
+    return {
+        "speaker_count": len(totals),
+        "speaker_metadata_clips": len(rows),
+        "top_speaker_share": round(max(totals.values()) / total, 6),
+        "speaker_diversity_basis": "clip_seconds" if use_seconds else "clips",
+    }
 
 
 def score_suite(
@@ -364,6 +688,7 @@ def score_suite(
 ) -> RunResult:
     """Run one suite and append a score record to ``results_path``."""
     references = load_reference_rows(suite.references)
+    reference_metadata = load_reference_metadata(suite.references)
     clips = find_clips(suite.clips_dir)
     if limit:
         clips = clips[:limit]
@@ -387,8 +712,8 @@ def score_suite(
         except BackendError as exc:
             failures.append(str(exc))
             continue
-        pair_metric, value, counts = error_rate(
-            references[clip_id], hypothesis, suite.lang, version
+        pair_metric, value, counts = _pair_error_rate(
+            base_metric, references[clip_id], hypothesis, suite.lang, version
         )
         results.append(
             ClipResult(
@@ -412,6 +737,17 @@ def score_suite(
     scored = [r for r in results if r.counts.reference_units > 0]
     counts = aggregate([r.counts for r in scored]) if scored else aggregate([r.counts for r in results])
     value = counts.rate
+    observation: dict = {}
+    if base_metric == "silence_hallucination_rate":
+        value, observation = _silence_hallucination(results, reference_metadata, suite.lang, version)
+    elif base_metric == "speaker_diversity":
+        value, observation = _speaker_diversity(results, reference_metadata)
+    elif base_metric == "data_yield":
+        value, observation = _data_yield(results, reference_metadata)
+    elif base_metric == "crop_agreement":
+        value, observation = _crop_agreement(results, reference_metadata, suite.lang, version)
+    elif base_metric == "memorisation_rate":
+        value, observation = _memorisation_rate(results, reference_metadata, suite.lang, version)
 
     # Parity mode: the suite also names a reference backend. The metric is the
     # error-rate difference between the candidate backend and the reference
@@ -427,8 +763,8 @@ def score_suite(
             except BackendError as exc:
                 failures.append(str(exc))
                 continue
-            _m, _v, counts_one = error_rate(
-                references[clip_id], hypothesis, suite.lang, version
+            _m, _v, counts_one = _pair_error_rate(
+                base_metric, references[clip_id], hypothesis, suite.lang, version
             )
             compare_results.append(
                 ClipResult(
@@ -479,6 +815,9 @@ def score_suite(
             threshold = suite.thresholds[f"min_{metric}"]
             verdict = "pass" if value >= threshold else "fail"
 
+    silent_split = _silent_vs_audible(results, reference_metadata)
+    reservations, reservation_blocked = _article4_reservations(results, reference_metadata)
+
     dhash = dataset_hash([r.path for r in results], suite.references)
     mhash = _model_hash(suite.backend, suite)
     command = _resolved_command(suite, suite.backend)
@@ -505,6 +844,17 @@ def score_suite(
         "verdict": verdict,
         "dry_run": bool(dry_run),
     }
+    record.update(_speaker_summary(results, reference_metadata))
+    record.update(observation)
+    record["silent_vs_audible"] = silent_split
+    record["article4_reservations"] = reservations
+    if base_metric == "label_quality":
+        by_kind, by_language = _label_quality_groups(results, reference_metadata, suite.lang)
+        record["label_quality_by_caption_kind"] = by_kind
+        record["label_quality_by_language"] = by_language
+    if suite.kind == "shipping-gate":
+        for item in reservation_blocked:
+            failures.append("Article 4(3) reservation check failed: " + item)
     latencies = [r.latency_ms for r in results if r.latency_ms > 0.0]
     if latencies:
         record["latency_ms_mean"] = round(sum(latencies) / len(latencies), 3)

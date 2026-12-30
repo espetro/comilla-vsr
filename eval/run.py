@@ -65,7 +65,10 @@ def _print_run(result) -> None:
     print(f"dataset hash: {result.dataset_hash}")
     print(f"command:      {result.command}")
     if result.threshold is not None:
-        limit = "max" if result.value <= result.threshold else "above max"
+        if f"min_{result.metric}" in suite.thresholds:
+            limit = "above min" if result.value >= result.threshold else "below min"
+        else:
+            limit = "max" if result.value <= result.threshold else "above max"
         print(f"threshold:    {result.threshold:.4f} ({limit})")
     extras = result.record or {}
     if extras.get("argmax_agreement") is not None:

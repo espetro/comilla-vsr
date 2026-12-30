@@ -127,7 +127,7 @@ def decode_bin() -> Path:
 def lipread_bin() -> Path:
     env = os.environ.get("COMILLA_EVAL_LIPREAD")
     if env:
-        return Path(env)
+        return _resolve_env_path(env)
     found = _first_executable(
         REPO / ".build/lipread",
         REPO / ".build/Comilla.app/Contents/MacOS/lipread",
