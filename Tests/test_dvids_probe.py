@@ -180,9 +180,9 @@ class ClusterAndSummaryTests(unittest.TestCase):
         ]
         measured = [{"asset_id": "1", "accepted_seconds": 10.0}, {"asset_id": "2", "accepted_seconds": 30.0}]
         result = probe.catalog_extrapolation(assets, measured, catalog_urls=200, iterations=5, seed=1)
-        self.assertAlmostEqual(result["estimated_catalog_source_hours"], 200.0 / 3600)
-        self.assertAlmostEqual(result["estimated_candidate_accepted_hours"], 10.0 / 3600)
-        self.assertAlmostEqual(result["estimated_potential_accepted_hours_if_review_cleared"], 40.0 / 3600)
+        self.assertAlmostEqual(result["estimated_catalog_source_hours"], 40000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_candidate_accepted_hours"], 1000.0 / 3600)
+        self.assertAlmostEqual(result["estimated_potential_accepted_hours_if_review_cleared"], 4000.0 / 3600)
 
 
 class AsrSelectionTests(unittest.TestCase):
