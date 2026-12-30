@@ -91,6 +91,36 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(value, 0.0)
 
 
+    def test_per_counts_phoneme_substitutions(self):
+        metric, value, counts = metrics.error_rate_for_metric(
+            "per", "B AA R K", "B AA R K AH0", "en"
+        )
+        self.assertEqual(metric, "per")
+        self.assertEqual(counts.insertions, 1)
+        self.assertAlmostEqual(value, 0.25)
+
+    def test_label_quality_uses_word_error_counts(self):
+        metric, value, counts = metrics.error_rate_for_metric(
+            "label_quality", "one two three", "one two tree", "en"
+        )
+        self.assertEqual(metric, "label_quality")
+        self.assertEqual(counts.substitutions, 1)
+        self.assertAlmostEqual(value, 1 / 3)
+
+
+    def test_sequence_similarity_counts_one_token_difference(self):
+        self.assertAlmostEqual(
+            metrics.sequence_similarity("the quick brown fox", "the quick brown cat", "en"),
+            0.75,
+        )
+
+    def test_longest_verbatim_units_finds_contiguous_runs(self):
+        self.assertEqual(
+            metrics.longest_verbatim_units("one two three four", "one two tree four", "en"),
+            2,
+        )
+
+
 class ManifestTests(unittest.TestCase):
     def _write(self, data):
         directory = tempfile.TemporaryDirectory()
@@ -125,6 +155,11 @@ class ManifestTests(unittest.TestCase):
 
     def test_unknown_backend_kind_is_refused(self):
         path = self._write(self._base(backend={"kind": "magic"}))
+        with self.assertRaises(suites.ManifestError):
+            suites.load_manifest(path)
+
+    def test_unknown_metric_is_refused(self):
+        path = self._write(self._base(metric="made-up"))
         with self.assertRaises(suites.ManifestError):
             suites.load_manifest(path)
 
@@ -230,6 +265,116 @@ class FixtureRunTests(unittest.TestCase):
             # One substitution over four reference words is 0.25.
             self.assertAlmostEqual(outcome.value, 0.25)
             self.assertEqual(outcome.verdict, "pass")
+
+
+    def test_observation_metric_fixtures_score(self):
+        expected = {
+            "fixture-per": ("per", 1 / 37),
+            "fixture-label-quality": ("label_quality", 1 / 11),
+            "fixture-data-yield": ("data_yield", (75 / 3600) / 3),
+            "fixture-speaker-diversity": ("speaker_diversity", 90 / 135),
+            "fixture-silence-hallucination": ("silence_hallucination_rate", 1 / 3),
+            "fixture-crop-agreement": ("crop_agreement", (1 + 0.75 + 0.75) / 3),
+            "fixture-memorisation": ("memorisation_rate", 1 / 3),
+        }
+        for suite_name, (metric, value) in expected.items():
+            with self.subTest(suite=suite_name), tempfile.TemporaryDirectory() as directory:
+                suite = suites.load_manifest(EVAL_DIR / "suites" / f"{suite_name}.json")
+                outcome = score_suite(suite, results_path=Path(directory) / "results.jsonl")
+                self.assertEqual(outcome.metric, metric)
+                self.assertAlmostEqual(outcome.value, value, places=5)
+                self.assertEqual(outcome.verdict, "pass")
+                self.assertEqual((outcome.record or {}).get("dry_run"), False)
+
+    def test_observation_metric_fixture_details(self):
+        with tempfile.TemporaryDirectory() as directory:
+            results = Path(directory) / "results.jsonl"
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-data-yield.json")
+            outcome = score_suite(suite, results_path=results)
+            self.assertEqual((outcome.record or {}).get("source_video_count"), 2)
+            self.assertAlmostEqual((outcome.record or {}).get("accepted_hours"), 75 / 3600, places=5)
+
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-speaker-diversity.json")
+            outcome = score_suite(suite, results_path=results)
+            self.assertEqual((outcome.record or {}).get("speaker_count"), 2)
+            self.assertEqual((outcome.record or {}).get("speaker_diversity_basis"), "clip_seconds")
+
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-silence-hallucination.json")
+            outcome = score_suite(suite, results_path=results)
+            self.assertEqual((outcome.record or {}).get("silence_probes"), 3)
+            self.assertEqual((outcome.record or {}).get("silence_hallucinations"), 1)
+
+
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-crop-agreement.json")
+            outcome = score_suite(suite, results_path=results)
+            self.assertEqual((outcome.record or {}).get("crop_pairs"), 1)
+            self.assertEqual((outcome.record or {}).get("crop_variant_comparisons"), 3)
+            split = (outcome.record or {}).get("silent_vs_audible") or {}
+            self.assertEqual((split.get("audible") or {}).get("clips"), 2)
+            self.assertEqual((split.get("silent") or {}).get("clips"), 1)
+            reservations = (outcome.record or {}).get("article4_reservations") or {}
+            self.assertEqual((reservations.get("fixture") or {}).get("not-reserved"), 3)
+
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-memorisation.json")
+            outcome = score_suite(suite, results_path=results)
+            self.assertEqual((outcome.record or {}).get("memorisation_probes"), 3)
+            self.assertEqual((outcome.record or {}).get("memorisation_exact_matches"), 1)
+            self.assertEqual((outcome.record or {}).get("memorisation_longest_verbatim_max"), 4)
+
+            suite = suites.load_manifest(EVAL_DIR / "suites" / "fixture-label-quality.json")
+            outcome = score_suite(suite, results_path=results)
+            groups = (outcome.record or {}).get("label_quality_by_caption_kind")
+            self.assertAlmostEqual(groups["manual"], 0.125, places=5)
+            self.assertEqual(groups["uploaded-caption"], 0.0)
+            languages = (outcome.record or {}).get("label_quality_by_language")
+            self.assertAlmostEqual(languages["en"], 1 / 11, places=5)
+
+
+    def test_shipping_gate_fails_tdm_dependent_reserved_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            references = root / "references.jsonl"
+            rows = [
+                {
+                    "id": f"fixture-{number:02d}",
+                    "text": "reserved training text",
+                    "source": "fixture-source",
+                    "rights_basis": "tdm-exception",
+                    "tdm_reservation": "reserved",
+                }
+                for number in range(1, 4)
+            ]
+            references.write_text(
+                "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+            )
+            hypotheses = root / "hypotheses.jsonl"
+            hypotheses.write_text(
+                "".join(
+                    json.dumps({"id": f"fixture-{number:02d}", "text": "other text"}) + "\n"
+                    for number in range(1, 4)
+                ),
+                encoding="utf-8",
+            )
+            manifest = root / "suite.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "id": "reserved-tdm-fixture",
+                        "kind": "shipping-gate",
+                        "provenance": {"status": "accepted", "register": "fixture"},
+                        "lang": "en",
+                        "metric": "wer",
+                        "clips_dir": str(EVAL_DIR / "fixtures" / "clips"),
+                        "references": str(references),
+                        "backend": {"kind": "fixture", "hypotheses": str(hypotheses)},
+                        "thresholds": {"max_wer": 1.0},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            outcome = score_suite(suites.load_manifest(manifest), results_path=root / "results.jsonl")
+            self.assertEqual(outcome.verdict, "fail")
+            self.assertTrue(any("Article 4(3)" in failure for failure in outcome.failures))
 
     def test_gray_clips_are_discovered(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -485,6 +630,43 @@ class WindowLatencyThresholdTests(unittest.TestCase):
             self.assertEqual(outcome.verdict, "fail")
             self.assertTrue(any("T=73" in f for f in outcome.failures))
             self.assertFalse(any("T=37" in f for f in outcome.failures))
+
+
+class ShippingGatePopulationTests(unittest.TestCase):
+    def test_shipping_suite_is_populated_with_manual_reference_metadata(self):
+        path = EVAL_DIR / "suites" / "shipping-permissive-v1.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        suite = suites.load_manifest(path)
+        self.assertTrue(suite.is_shipping_gate)
+        self.assertEqual(suite.provenance_status, "accepted")
+        data = raw["data"]
+        self.assertEqual(data["status"], "ready")
+        self.assertEqual(data["eligible_clips"], 50)
+        self.assertEqual(data["eligible_speakers"], 25)
+        self.assertEqual(len(data["clips"]), 50)
+
+        rows = suites.load_reference_metadata(suite.references)
+        self.assertEqual(len(rows), 50)
+        self.assertEqual(sorted(rows), sorted(data["clips"]))
+        speakers = {row["speaker"] for row in rows.values()}
+        self.assertEqual(len(speakers), 25)
+        for row in rows.values():
+            self.assertEqual(row["caption_kind"], "subs")
+            self.assertEqual(row["speech_mode"], "audible")
+            self.assertEqual(row["source"], "YouTube-Commons")
+            self.assertEqual(row["rights_basis"], "licence")
+            self.assertEqual(row["tdm_reservation"], "reserved")
+            self.assertGreater(row["clip_seconds"], 0)
+            self.assertTrue(row["source_video_id"])
+            self.assertTrue(row["text"].strip())
+
+    def test_research_reference_suite_uses_the_same_references(self):
+        shipping = suites.load_manifest(EVAL_DIR / "suites" / "shipping-permissive-v1.json")
+        reference = suites.load_manifest(EVAL_DIR / "suites" / "research-reference-en-heldout.json")
+        self.assertEqual(reference.kind, "research-reference")
+        self.assertEqual(reference.clips_dir, shipping.clips_dir)
+        self.assertEqual(reference.references, shipping.references)
+        self.assertIn("eval/backends/mlx.py", reference.backend.command)
 
 
 class GridEvalSetTests(unittest.TestCase):

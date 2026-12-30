@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-crop-agreement",
+  "title": "Fixture crop agreement: crop-variant output plumbing",
+  "metric": "crop_agreement",
+  "references": "../fixtures/metrics/crop-agreement-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/crop-agreement-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "min_crop_agreement": 0.8
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}

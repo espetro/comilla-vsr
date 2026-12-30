@@ -75,6 +75,12 @@ Casa Rosada was over-accepted in the earlier register. The footer licence is rea
 
 "Do the videos published by Casa Rosada and by Vocería Presidencial on YouTube, including press-conference recordings and their audio, form part of 'los contenidos de Casa Rosada' licensed under Creative Commons Reconocimiento 2.5 Argentina? May those videos be downloaded, cropped, re-encoded and used as internal training input for a commercial machine-learning model, with attribution and without redistributing the videos or crops?"
 
+## Machine-readable reservation metadata
+
+`docs/rights-reservations.json` now records the first source-level pass over robots.txt and related bulk-access evidence. The values are review metadata, not a legal conclusion. A `reserved` value means that machine-readable disallow or access-reservation evidence was found. It does not override a licence or statutory permission.
+
+The important distinction is the use basis. YouTube-Commons rows can still be used under their CC BY licence chain even though YouTube carries bulk-access restrictions. A row whose only basis is the EU Article 4 text-and-data-mining exception cannot use that exception when the rights holder has reserved the rights in machine-readable form. The eval harness therefore records `rights_basis` and `tdm_reservation` by source and blocks only Article 4-dependent rows whose reservation is not explicitly `not-reserved`.
+
 ## Contact routes and drafts
 
 The contact-route pass is recorded in [the clarification-contacts note](2026-12-29-clarification-contacts.md). Draft emails exist in the local Drafts mailbox for Casa Rosada, Senado, Congreso, Alþingi, Câmara and the US House. None has been sent. Sending requires owner approval, and any reply has to be recorded in the provenance register before harvest or training.

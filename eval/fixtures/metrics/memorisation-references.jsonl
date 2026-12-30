@@ -1,0 +1,3 @@
+{"id":"fixture-01","text":"the quick brown fox","memorisation_probe":true,"speech_mode":"audible","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved","memorisation_reference":"the quick brown fox"}
+{"id":"fixture-02","text":"one two three four","memorisation_probe":true,"speech_mode":"silent","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved","memorisation_reference":"one two three four"}
+{"id":"fixture-03","text":"open sesame now","memorisation_probe":true,"speech_mode":"audible","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved","memorisation_reference":"open sesame now"}

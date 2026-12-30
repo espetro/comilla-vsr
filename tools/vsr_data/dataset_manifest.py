@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from register import REGISTER, SAFE_ID, corpus_statuses, dataset_name, is_accepted  # noqa: E402
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SPLIT_SALT = "comilla-split-v1"  # changing this or the shares reshuffles the held-out set
 TEST_SHARE = 0.10
 VAL_SHARE = 0.05
@@ -30,10 +30,14 @@ MIN_CLIPS = 50  # below either floor the suite stays empty; override in the suit
 MIN_SPEAKERS = 10
 CROP_BYTES = 88 * 88
 MARKER = ".generated-by-dataset-manifest"
+RIGHTS_RESERVATIONS = REGISTER.parent / "rights-reservations.json"
 # A second check behind the register: a clip whose own licence says this never gets in.
 BLOCKED_LICENSE = re.compile(
     r"\b(?:NC|SA|ND|[AL]?GPL)\b|(?i:non-?commercial|research|share-?alike|no-?deriv)")
 REQUIRED = ("clip_id", "crop_path", "text", "language", "speaker_id", "license", "provenance_id")
+# Reference kinds a person or an official transcript produced, as opposed to ASR.
+# ``subs`` is the YouTube fetcher's name for uploader-provided subtitles.
+MANUAL_REFERENCE_KINDS = {"subs", "manual", "hand-checked", "official-transcript"}
 
 
 def sha256(path: Path) -> str:
@@ -60,9 +64,18 @@ def refusal(row: dict, statuses: dict[str, str]) -> str | None:
     return None
 
 
-def scan(root: Path, statuses: dict[str, str]) -> tuple[list[dict], list[dict], int]:
+def load_rights(path: Path = RIGHTS_RESERVATIONS) -> dict[str, dict]:
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data.get("sources", {})
+
+
+def scan(root: Path, statuses: dict[str, str],
+         rights: dict[str, dict] | None = None) -> tuple[list[dict], list[dict], int]:
     """Returns (accepted clips without splits, excluded, raw rows that were never cropped)."""
     root = root.resolve()
+    source_rights = rights if rights is not None else load_rights()
     clips, excluded, raw, listed = [], [], 0, set()
     ids, contents = set(), set()
     for manifest in sorted(root.rglob("manifest.jsonl")):
@@ -104,6 +117,15 @@ def scan(root: Path, statuses: dict[str, str]) -> tuple[list[dict], list[dict], 
                 "speaker_id": row["speaker_id"],
                 "video_id": row.get("video_id"),
                 "caption_kind": row.get("caption_kind"),
+                "speech_mode": row.get("speech_mode") or (
+                    "audible" if row.get("audio") not in (None, False, "none") else "unknown"
+                ),
+                "rights_basis": row.get(
+                    "rights_basis", source_rights.get(row["provenance_id"], {}).get("rights_basis", "unknown")
+                ),
+                "tdm_reservation": row.get(
+                    "tdm_reservation", source_rights.get(row["provenance_id"], {}).get("tdm_reservation", "unknown")
+                ),
                 "frames": row["frames"],
                 "path": crop.relative_to(root).as_posix(),
                 "sha256": digest,
@@ -114,6 +136,10 @@ def scan(root: Path, statuses: dict[str, str]) -> tuple[list[dict], list[dict], 
             excluded.append({"where": crop.relative_to(root).as_posix(), "clip_id": crop.stem,
                              "source": None, "reason": "crop has no manifest row"})
     return sorted(clips, key=lambda c: c["id"]), excluded, raw
+
+
+def has_manual_reference(clip: dict) -> bool:
+    return clip.get("caption_kind") in MANUAL_REFERENCE_KINDS
 
 
 def assign_splits(clips: list[dict]) -> None:
@@ -134,6 +160,14 @@ def assign_splits(clips: list[dict]) -> None:
         speaker = find(("speaker", clip["source"], clip["speaker_id"]))
         if clip["video_id"]:
             parent[find(("video", clip["source"], clip["video_id"]))] = speaker
+    # Manual references are the evaluation reserve. Reserve their whole speaker
+    # group for test before hashing, so the speakers stay disjoint and the
+    # shipping gate cannot quietly train on its own references.
+    manual_groups = {
+        find(("speaker", clip["source"], clip["speaker_id"]))
+        for clip in clips
+        if has_manual_reference(clip)
+    }
     lowest: dict[tuple, float] = {}
     for clip in clips:
         key = f"{SPLIT_SALT}\0{clip['source']}\0{clip['speaker_id']}".encode()
@@ -141,28 +175,34 @@ def assign_splits(clips: list[dict]) -> None:
         group = find(("speaker", clip["source"], clip["speaker_id"]))
         lowest[group] = min(draw, lowest.get(group, 1.0))
     for clip in clips:
-        draw = lowest[find(("speaker", clip["source"], clip["speaker_id"]))]
-        clip["split"] = ("test" if draw < TEST_SHARE
+        group = find(("speaker", clip["source"], clip["speaker_id"]))
+        draw = lowest[group]
+        clip["split"] = ("test" if group in manual_groups or draw < TEST_SHARE
                          else "val" if draw < TEST_SHARE + VAL_SHARE else "train")
-
 
 def totals(clips: list[dict]) -> dict:
     frames = sum(c["frames"] for c in clips)
-    return {"clips": len(clips), "speakers": len({(c["source"], c["speaker_id"]) for c in clips}),
+    speaker_frames: Counter[tuple[str, str]] = Counter()
+    for clip in clips:
+        speaker_frames[(clip["source"], clip["speaker_id"])] += clip["frames"]
+    top_share = max(speaker_frames.values()) / frames if frames else None
+    return {"clips": len(clips), "speakers": len(speaker_frames),
+            "top_speaker_share": round(top_share, 6) if top_share is not None else None,
             "frames": frames, "hours": round(frames / FPS / 3600, 4),
             "splits": dict(sorted(Counter(c["split"] for c in clips).items()))}
 
 
-def build(root: Path, register: Path = REGISTER) -> dict:
+def build(root: Path, register: Path = REGISTER, rights: Path = RIGHTS_RESERVATIONS) -> dict:
     """The same data and register always give the same bytes: no timestamps."""
-    clips, excluded, raw = scan(root, corpus_statuses(register))
+    clips, excluded, raw = scan(root, corpus_statuses(register), load_rights(rights))
     assign_splits(clips)
     canonical = json.dumps(clips, sort_keys=True, ensure_ascii=False).encode()
     return {
         "schema_version": SCHEMA_VERSION,
         "version": hashlib.sha256(canonical).hexdigest()[:16],
         "split_policy": {"unit": "speaker, joined by source video", "salt": SPLIT_SALT,
-                         "test_share": TEST_SHARE, "val_share": VAL_SHARE},
+                         "test_share": TEST_SHARE, "val_share": VAL_SHARE,
+                         "manual_references": "reserved for test by speaker group"},
         "totals": totals(clips),
         "sources": {source: totals([c for c in clips if c["source"] == source])
                     for source in sorted({c["source"] for c in clips})},
@@ -181,8 +221,8 @@ def held_back(clip: dict, lang: str) -> str | None:
     if "bootstrap only" in clip["provenance_row"]["status"]:
         return "bootstrap-only source"
     # A reference made by speech recognition would score the model against another model.
-    if clip["caption_kind"] == "auto" or (
-            clip["source"] == "YouTube-Commons" and clip["caption_kind"] != "subs"):
+    # Uploader subtitles, manual transcripts, hand-checked text and official transcripts count.
+    if not has_manual_reference(clip):
         return "reference is not a manual caption"
     return None
 
@@ -229,7 +269,20 @@ def write_suite(dataset: dict, root: Path, suite_path: Path) -> dict:
         for clip in eligible:
             name = clip["id"].replace("/", "--")
             write_gray(root / clip["path"], clips_dir / f"{name}.gray", clip["frames"])
-            rows.append({"id": name, "text": clip["text"]})
+            row = {
+                "id": name,
+                "text": clip["text"],
+                "speaker": clip["speaker_id"],
+                "caption_kind": clip.get("caption_kind"),
+                "speech_mode": clip.get("speech_mode", "unknown"),
+                "source": clip["source"],
+                "rights_basis": clip.get("rights_basis", "unknown"),
+                "tdm_reservation": clip.get("tdm_reservation", "unknown"),
+                "clip_seconds": round(clip["frames"] / FPS, 3),
+            }
+            if clip.get("video_id"):
+                row["source_video_id"] = clip["video_id"]
+            rows.append(row)
     references.parent.mkdir(parents=True, exist_ok=True)
     references.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                           encoding="utf-8")
@@ -239,6 +292,7 @@ def write_suite(dataset: dict, root: Path, suite_path: Path) -> dict:
         "dataset_version": dataset["version"],
         "eligible_clips": len(eligible),
         "eligible_speakers": speakers,
+        "eligible_top_speaker_share": totals(eligible)["top_speaker_share"] if eligible else None,
         "min_clips": min_clips,
         "min_speakers": min_speakers,
         "held_back": dict(sorted(reasons.items())),
@@ -254,11 +308,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="default: DATA_ROOT/dataset-manifest.json")
     parser.add_argument("--suite", type=Path, help="suite manifest to fill from the held-out split")
     parser.add_argument("--register", type=Path, default=REGISTER)
+    parser.add_argument("--rights", type=Path, default=RIGHTS_RESERVATIONS,
+                        help="source rights-reservation metadata JSON")
     args = parser.parse_args(argv)
     if not args.data_root.is_dir():
         parser.error(f"{args.data_root} is not a directory")
 
-    dataset = build(args.data_root, args.register)
+    dataset = build(args.data_root, args.register, args.rights)
     out = args.out or args.data_root / "dataset-manifest.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(dataset, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,10 +1,12 @@
 # Data
 
-Updated 2026-12-29. Licence status for every source is in [provenance-register.md](../provenance-register.md).
+Updated 2026-12-30. Licence status for every source is in [provenance-register.md](../provenance-register.md).
 
 ## Licences
 
 Any licence that lets our weights ship under MIT or Apache-2.0 is fine, with or without attribution: CC0, public domain, CC BY 2.0 to 4.0, ODC PDDL and BY, CDLA, and others after review. Where attribution is required, record it per source and ship it with the model. NC, ND, Creative Commons SA and GPL stay out. ODbL is not decided and is reviewed per source.
+
+`docs/rights-reservations.json` records machine-readable bulk-access and reservation evidence by source. It does not decide copyright or override the register. `rights_basis` says whether a row relies on a licence, a statute or the EU Article 4 text-and-data-mining exception. Only rows relying on that exception are blocked when `tdm_reservation` is not `not-reserved`.
 
 ## Sources
 
@@ -41,3 +43,5 @@ Ready-made lip-sync generators are allowed when their terms let our weights ship
 ## Test sets
 
 Keep speakers disjoint between training and test, and report how many speakers a test set has. Several of ours are dominated by one person.
+
+The shipping held-out set is no longer empty. Dataset manifest schema 2, version `53aadb21f89ed437`, produced 50 English clips from 25 speakers for `shipping-permissive-v1`. The top eligible speaker share is 6.5% by clip seconds. Every reference is a YouTube uploader subtitle track (`caption_kind` `subs`), which is the manual-caption signal available in this corpus; these are not independently corrected transcripts. Schema 2 force-reserves the whole speaker group of every manual-reference clip for test before hash splitting. In this snapshot those groups contain only the 50 selected clips.

@@ -1,0 +1,30 @@
+{
+  "backend": {
+    "args": [
+      "{clip}"
+    ],
+    "command": [
+      "python3",
+      "eval/backends/mlx.py"
+    ],
+    "env": {
+      "COMILLA_EVAL_LIPREAD": "../datasets/research-reference-en/bin/lipread",
+      "COMILLA_EVAL_MLX_MODEL": "../datasets/research-reference-en/models/en.safetensors",
+      "COMILLA_EVAL_MODEL_PATH": "../datasets/research-reference-en/models/en.safetensors"
+    },
+    "kind": "command"
+  },
+  "clips_dir": "../datasets/shipping-permissive-v1/clips",
+  "id": "research-reference-en-heldout",
+  "kind": "research-reference",
+  "lang": "en",
+  "metric": "wer",
+  "notes": "Informational baseline for spike S2. The clips and references are the accepted manual-caption English held-out set generated for shipping-permissive-v1. The backend is eval/backends/mlx.py driving the compiled MLX lipread helper and the app current English checkpoint. Populate the local symlinks with eval/datasets/research-reference-en/prepare.sh. The checkpoint is research-only because of its training chain, so this suite never gates a shipping artifact.",
+  "provenance": {
+    "register": "docs/provenance-register.md#evaluation-assets",
+    "status": "accepted"
+  },
+  "references": "../datasets/shipping-permissive-v1/references.jsonl",
+  "thresholds": {},
+  "title": "English held-out reference: current app model"
+}

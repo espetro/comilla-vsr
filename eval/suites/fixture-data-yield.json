@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-data-yield",
+  "title": "Fixture data yield: source-yield plumbing",
+  "metric": "data_yield",
+  "references": "../fixtures/metrics/data-yield-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/data-yield-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "min_data_yield": 0.005
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}

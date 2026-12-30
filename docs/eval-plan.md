@@ -37,6 +37,22 @@ The loader enforces the last column. A `shipping-gate` suite whose provenance is
 
 Aggregation is corpus-level, not mean-of-clips. A mean over clips lets a two-word clip count as much as a forty-word clip and makes a suite's number depend on which clips were chosen.
 
+The S8 observability metrics are diagnostics. A fixture run proves that the harness computes them; it is never a recognition-quality claim.
+
+| Metric | Definition | Required reference metadata |
+| --- | --- | --- |
+| `per` | Corpus phoneme error rate over whitespace-separated phoneme units. The harness does not infer phonemes from orthographic text, so a suite using this metric must store phoneme sequences as its references. | none beyond the phoneme reference text |
+| `label_quality` | Corpus word error rate between a trusted reference and the teacher or bootstrap text emitted by the backend. The record also carries `label_quality_by_caption_kind` and `label_quality_by_language`. | `caption_kind`; `language` is optional and defaults to the suite language |
+| `data_yield` | Accepted clip hours divided by hours of the unique source videos. The record also carries `data_yield_by_source`. | `accepted`, `clip_seconds`, `source_video_id`, `source_video_hours`, `source` |
+| `speaker_diversity` | Top-speaker share. Clip seconds are used when every row has positive `clip_seconds`; otherwise clips are counted. The record also carries the distinct `speaker_count`. Lower is better. | `speaker`; `clip_seconds` is optional |
+| `silence_hallucination_rate` | Share of explicit no-speech probes whose normalized hypothesis is non-empty. Probe rows must have empty references. | `silence_probe: true` |
+| `crop_agreement` | Mean token-level similarity between hypotheses for crop variants that share a `pair_id`. | `pair_id`, `crop_variant` |
+| `memorisation_rate` | Share of memorisation probes whose normalized hypothesis exactly matches the target training text. The record also carries exact-match count and longest-verbatim statistics. | `memorisation_probe: true`; `memorisation_reference` is optional and defaults to the row reference |
+
+Every run also records `silent_vs_audible` and `article4_reservations`. `silent_vs_audible` is the corpus error-rate split by explicit `speech_mode` metadata, with missing metadata kept as `unknown`. `article4_reservations` counts `tdm_reservation` and `rights_basis` values by source. Rows whose basis is `tdm-exception` or `eu-tdm-exception` fail a shipping-gate run unless the reservation is explicitly `not-reserved`. Licensed and statutory rows are recorded without being blocked because they do not rely on the EU Article 4 exception. This is metadata wiring for review, not a legal decision by the harness.
+
+When speaker metadata exists, every record also carries a best-effort `speaker_count`, `speaker_metadata_clips`, `top_speaker_share` and `speaker_diversity_basis`. Rows written before 2026-12-30 do not have these optional fields.
+
 ### Normalization is versioned
 
 Text normalization changes every historical number, so it is isolated in one module (`eval/comilla_eval/normalization.py`) behind an explicit version constant.
@@ -58,7 +74,7 @@ Each score record carries the identity of everything that could change the numbe
 | `suite_id` | which manifest ran |
 | `model_hash` | SHA-256 of the model file the backend was pointed at |
 | `dataset_hash` | fingerprint of every clip byte plus the references file |
-| `metric` | `wer`, `cer` or `wer_delta` |
+| `metric` | the metric id, such as `wer`, `cer`, `per` or `wer_delta` |
 | `value` | the number |
 | `ts` | UTC timestamp |
 | `command` | the exact backend invocation |
@@ -115,9 +131,17 @@ The gate asks whether a shipping artifact is good enough on held-out data that i
 - `tools/vsr_data/dataset_manifest.py` generates its clips and references from the held-out split: manual-caption or manual-transcript references only, no bootstrap-only sources, and at least 50 clips from 10 speakers. Below that the suite has no clips and a run fails without a record.
 - The threshold is a placeholder until M3.5 sets it from a measured baseline. It is not a number to trust yet, and changing it needs a migration note here.
 
+The suite is populated as of 2026-12-30. Dataset manifest schema 2, dataset version `53aadb21f89ed437`, produced 50 held-out clips from 25 speakers. The eligible top-speaker share is 0.065464. Every row comes from YouTube-Commons, has uploader-provided subtitles (`caption_kind` `subs`) and is marked audible. Uploader subtitles are the manual-reference signal here; they are not independently corrected transcripts.
+
+Schema 2 reserves the whole speaker group of every manual-reference clip for the test split before hash-based splitting. This keeps the shipping gate speaker-disjoint from training rows in the same manifest. The 50 rows in the current set are the only rows in those speaker groups, so the reservation did not remove additional training clips.
+
+Each generated reference carries `source`, `rights_basis`, `tdm_reservation`, `clip_seconds` and `source_video_id`. The current rows have `rights_basis` `licence` and `tdm_reservation` `reserved`. The reservation records YouTube's machine-readable bulk-access restrictions. It does not block these rows because the use basis is the CC BY licence chain rather than the Article 4 exception. A row relying on `tdm-exception` with the same reservation would fail the shipping gate.
+
 ### M3.6: permissive checkpoint against the research baseline
 
 M3.6 is a comparison, not a gate on its own: the permissive checkpoint scored on the M3.5 suite against the research-only baseline scored on the research-reference suite. The comparison is documented honestly, including the direction of the gap. The permissive stack will be worse for a long time, because the volume of accepted data is the constraint, and the number that shows that is the point of running it. A permissive model that looks close to the research baseline is a signal to check the data, not to relax the gate.
+
+The research baseline is now a harness number. On 2026-12-30 `research-reference-en-heldout` scored the app's current English MLX checkpoint at 37.3607% corpus WER over the same 50 clips: 564 substitutions, 208 deletions and 66 insertions over 2,243 reference words. The row is informational because the checkpoint is research-only. Its dataset hash is `7cd682fa9330d89c3eb070e72d82af7808e27df8aec1ac46f5fa84c148f20a80`; its model pack hash is `b08bd28432d96f6967ae2c5566cb46a6e6367153abd0206b196c4f789f553a82`.
 
 ### Iteration cap
 
@@ -164,6 +188,8 @@ The note goes here, in this section, with the date, what changed, which records 
 - 2026-12-22 (M1.4 latency budget): the latency row of the M1.4 table now has concrete macOS MLX encode-window bounds (552 / 884 / 997 ms at T=37/73/151), derived as `ceil(recorded mean × 1.5)` from `compare_window_latency_ms`. Existing records remain comparable on that field. ONNX/ORT bounds are not set here.
 - 2026-12-22 (latency thresholds wired): the budget above is now enforced. Suite manifests gained opt-in `max_(compare_)?window_latency_ms[_<T>]` threshold keys that fail the run when the recorded mean window latency exceeds the bound; `onnx-mlx-parity` sets all three MLX bounds and `vsr-eval-grid` sets T=37/73. Old records carry the same `compare_window_latency_ms` means, so they can be checked against the bounds after the fact, but no old row was pass/fail on latency and none is retroactively. Records also gain a `window_latency_thresholds` column with the observed means when a bound is declared.
 - 2026-12-22 (M3.5 generator): `shipping-permissive-v1` now takes generated `.gray` centre crops, and its backend is `lipread --eval <model> <clip>` (the earlier `--model` form was not a flag the helper accepts). No record existed for this suite, so nothing becomes incomparable. Threshold unchanged.
+- 2026-12-30 (S8 observability): `per`, `label_quality`, `data_yield`, `speaker_diversity`, `silence_hallucination_rate`, `crop_agreement` and `memorisation_rate` were added with fixture suites. Records may now carry `silent_vs_audible`, `article4_reservations`, per-source yield, caption-kind and language label-quality breakdowns, speaker summaries, crop-pair counts and memorisation statistics. Existing WER, CER and delta metric definitions are unchanged, and old rows remain comparable on those fields. Rows before this change lack the new optional columns.
+- 2026-12-30 (dataset manifest schema 2): manual-reference speaker groups are force-reserved into the test split before hash-based splitting, and generated references carry rights-reservation metadata. Schema 1 and schema 2 manifests are not interchangeable as dataset versions. No shipping-gate score existed before the suite was populated, so no shipping result is affected. MLX model-pack hashes now include the `.txt` token table when it is resolvable; this makes future hashes more specific without changing recognition scoring.
 
 ## How this connects to the rest of the repository
 
@@ -177,5 +203,5 @@ The note goes here, in this section, with the date, what changed, which records 
 
 1. The threshold in `shipping-permissive-v1` is a placeholder. M3.5 sets it from a measured baseline on accepted data.
 2. The labeled GRID set landed 2026-12-22 (`eval/datasets/vsr-eval-grid/`, 40 clips, speakers 1/2/4/29, `dataset_hash` `a23c6632cdc94cbf80df9f20b44a15b4d019e00826160ff52bdd5d894fcfb6ae`). The original two-clip `onnx-mlx-parity` suite is unchanged. LRS3 is still not fetched (research-only, large).
-3. The M3.5 held-out set is empty. Its generator landed 2026-12-22; it needs accepted clips with manual references.
+3. The M3.5 held-out set is populated with 50 clips from 25 speakers. It still has no shipping verdict because there is no permissive candidate checkpoint to score.
 4. The harness scores text. If a future suite needs audio scoring, that is a separate metric with its own version.

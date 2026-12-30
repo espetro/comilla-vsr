@@ -1,0 +1,3 @@
+{"id":"fixture-01","text":"the quick brown fox","pair_id":"fixture-pair","crop_variant":"vision","speech_mode":"audible","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved"}
+{"id":"fixture-02","text":"the quick brown fox","pair_id":"fixture-pair","crop_variant":"mediapipe","speech_mode":"silent","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved"}
+{"id":"fixture-03","text":"the quick brown fox","pair_id":"fixture-pair","crop_variant":"unified","speech_mode":"audible","source":"fixture","rights_basis":"licence","tdm_reservation":"not-reserved"}

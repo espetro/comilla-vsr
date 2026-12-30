@@ -1,6 +1,6 @@
 # Measured results
 
-Updated 2026-12-27. All word error rates come from `eval/run.py` and are recorded in `eval/results.jsonl`.
+Updated 2026-12-30. All word error rates come from `eval/run.py` and are recorded in `eval/results.jsonl`.
 
 | Date | Model | Test clips | WER | Reading |
 |---|---|---|---|---|
@@ -9,6 +9,7 @@ Updated 2026-12-27. All word error rates come from `eval/run.py` and are recorde
 | 2026-12-26 | Spanish, published checkpoint | 56 | 99.9% | 1,921 of 1,927 words missing, output nearly empty |
 | 2026-12-26 | French, published checkpoint | 57 | 100% | No reference word correct |
 | 2026-12-27 | Italian, published checkpoint | 37, one speaker | 99.6% | 882 of 919 words missing, the same short word for nearly every clip |
+| 2026-12-30 | English, current app checkpoint on the accepted manual-caption held-out set | 50 | 37.4% | 564 substitutions, 208 deletions and 66 insertions over 2,243 words; informational because the checkpoint is research-only |
 
 ## GRID comparison
 

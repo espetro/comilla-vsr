@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-silence-hallucination",
+  "title": "Fixture silence hallucination: silent-probe plumbing",
+  "metric": "silence_hallucination_rate",
+  "references": "../fixtures/metrics/silence-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/silence-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "max_silence_hallucination_rate": 0.5
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}

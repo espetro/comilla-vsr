@@ -23,6 +23,17 @@ def main(argv: list[str]) -> int:
     clip = Path(argv[1])
     cmd = [str(lipread_bin()), "--eval", str(mlx_model_prefix()), str(clip)]
     env = os.environ.copy()
+    frameworks = [
+        Path.home() / "Applications/Comilla.app/Contents/Frameworks",
+        Path("/Applications/Comilla.app/Contents/Frameworks"),
+        Path(__file__).resolve().parents[2] / ".build/Comilla.app/Contents/Frameworks",
+    ]
+    mlx_framework = next((path for path in frameworks if (path / "libmlx.dylib").is_file()), None)
+    if mlx_framework is not None:
+        existing = env.get("DYLD_FALLBACK_LIBRARY_PATH")
+        env["DYLD_FALLBACK_LIBRARY_PATH"] = (
+            f"{mlx_framework}:{existing}" if existing else str(mlx_framework)
+        )
     completed = subprocess.run(cmd, env=env)
     return completed.returncode
 

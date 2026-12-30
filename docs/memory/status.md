@@ -1,10 +1,10 @@
 # Status
 
-Updated 2026-12-29.
+Updated 2026-12-30.
 
-## Paused
+## Current position
 
-Model training and data work stopped on 2026-12-27. Nothing is running or queued. What exists is published: three first checkpoints, the data and training code, and the results in [results.md](results.md).
+Model, data and measurement work is active again. The performance spikes are done, the House technical alignment measurement is done, and the eval observability layer now has fixture-backed metrics plus a populated English held-out set. The GRID recipe comparison in issue #17 is active; its first queued scripts exposed an MPS backward failure and need repair before requeueing. The data constraint is still the binding one.
 
 A licence and landscape review on 2026-12-28 reshaped the plan:
 
@@ -13,7 +13,7 @@ A licence and landscape review on 2026-12-28 reshaped the plan:
 
 The performance spikes in issue #15 are measured. The House clip-level alignment measurement in issue #9 is also measured: the technical gate passes only for the filtered word-level alignment recipe, while the legal acceptance gate remains open. The next effort is the quality-spike order in that plan, starting with S1. GRID modality preparation is done: the first scan covered 3,400 clips and every clip passed both audio and video integrity gates.
 
-**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 government and parliamentary yield, #9 House floor alignment, #3), model (#12 cross-domain matrix, #2), synthetic data (#11), evaluation (#13), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed, and issue #15 is measured. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement.
+**Work is tracked in GitHub issues.** See [docs/WORK.md](../WORK.md) for the map. Open issues cover data (#10 government and parliamentary yield, #9 House floor acceptance, #3), model (#17 GRID recipe comparison, #12 cross-domain matrix, #2), synthetic data (#11), automation (#8), licensing (#1) and runtime portability (#4). Issue #16 is closed as completed, issue #15 is measured, and issue #13's observability work is implemented on `feat/harness-metrics-s8`. The dataset-release issue (#14) is closed as not planned by owner direction. Issue #9 is open again as a training-only measurement and acceptance decision.
 
 A second research pass produced [the open-weights licensing landscape](../research/2026-12-28-open-weights-licensing-landscape.md), which surveys how the field actually ships permissively licensed models across speech/audio, image/video and text/code. The finding stands as background, but the dataset-release recommendation is withdrawn: the owner closed that goal later on 2026-12-28. Docs and the paper will list the datasets used, with provenance and attribution, and no media corpus or reconstruction package will be released.
 
@@ -41,18 +41,18 @@ No German model was trained.
 - **The dataset-release goal is closed.** The model card and paper will list the datasets used with attribution. There is no ZONOS3-style partition, redistributable corpus or reconstruction package.
 - **GRID is training data.** It remains too small and closed-vocabulary to prove shipping quality, but it is now the controlled training bed for architecture, modality and performance work. Every GRID clip is audiovisual at the source; `ops/vsr_train/grid_modality.py` writes explicit video, audio and audiovisual training-view manifests.
 - **The performance spikes are measured.** The sustained small-GRID baseline is about 3.1 s/step after thermal ramp-up. Fused AdamW is faster as an optimizer on both direct parameter sets and is now the default, although the small-model whole-step gain is below measurement noise. Activation checkpointing cuts forward live memory by 73.0% and peak driver memory by 19.9% at about 1.14x step cost, so it is an opt-in memory lever rather than a default. Details and artifacts are in [training.md](training.md).
-- **The shipping gate has never run.** `shipping-permissive-v1` reports 0 eligible clips. It is the only suite whose verdict can gate a release, and it has no data.
+- **The shipping gate is populated but still has no verdict.** `shipping-permissive-v1` now has 50 accepted clips from 25 speakers with uploader-subtitle references. There is no permissive candidate checkpoint to score, so the suite has not gated anything. The current app checkpoint has an informational 37.3607% WER baseline on the same clips through `research-reference-en-heldout`.
 - **The app's auto_avsr English model cannot ship commercially** (BBC terms require permission for AI training; LRS2 is non-commercial academic research). Owner decided 2026-12-28 to keep it as is and remove it in the next release, since its quality is low anyway. Tracked in `espetro/comilla` issue #120.
 
-## If the work starts again
+## Next checks
 
 1. The direction was an MIT or Apache-2.0 English base model that predicts phonemes, with every other language as a fine-tune of it ([english-base.md](english-base.md)).
 2. Reconcile the English hour count, which differs between the decision log and the dataset manifest ([data.md](data.md)).
 3. If the prepared GRID tree is refreshed, run `ops/vsr_train/grid_prepare.py` and then `ops/vsr_train/grid_modality.py`. The existing tree already has modality manifests from the first scan.
 4. House S10 clip-level alignment is measured. Do not use House floor data for training unless written clarification or an explicit owner risk decision is recorded, and then only through the filtered word-level alignment recipe.
-5. Finish the GRID comparison, which stopped after one scored run ([training.md](training.md)).
-6. Run the permissive-init comparison, then build the English held-out set and score the app's current English model on it.
-7. Choose the phoneme inventory and the spelling-to-phoneme source, and register both.
+5. Finish the GRID comparison in issue #17. The first run is still the only scored one ([training.md](training.md)).
+6. Run the permissive-init comparison. The English held-out set exists now, and the app's current English model already has its harness baseline on it.
+7. Choose the phoneme inventory and the spelling-to-phoneme source, and register both. PER exists in the harness, but real phoneme references do not.
 8. Work the remaining spikes in the [leads and spike plan](../research/2026-12-28-leads-and-spike-plan.md), in the order given there.
 
 `roadmap.md` does not reflect this direction.

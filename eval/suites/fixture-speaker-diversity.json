@@ -1,0 +1,21 @@
+{
+  "kind": "app-smoke",
+  "provenance": {
+    "status": "accepted",
+    "register": "docs/provenance-register.md (fixtures are generated locally, no third-party data)"
+  },
+  "lang": "en",
+  "clips_dir": "../fixtures/clips",
+  "id": "fixture-speaker-diversity",
+  "title": "Fixture speaker diversity: speaker-share plumbing",
+  "metric": "speaker_diversity",
+  "references": "../fixtures/metrics/speaker-diversity-references.jsonl",
+  "backend": {
+    "kind": "fixture",
+    "hypotheses": "../fixtures/metrics/speaker-diversity-hypotheses.jsonl"
+  },
+  "thresholds": {
+    "max_speaker_diversity": 0.7
+  },
+  "notes": "Synthetic fixture metadata only. This run proves the harness computes the metric; it is not a quality claim."
+}
