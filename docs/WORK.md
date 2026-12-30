@@ -33,6 +33,7 @@ The English model needs roughly 400 hours to escape the memorisation regime. You
 | Issue | What | Status |
 |---|---|---|
 | #15 | Performance-first spikes: steady-state baseline, fused AdamW, activation checkpointing | done |
+| #17 | Finish GRID recipe, size and output-unit comparison (S1) | in progress |
 | #12 | Cross-domain exploration: 2×2 init×output matrix, ASR auxiliary | not started |
 | #2 | Roadmap to a model that reads lips | open |
 | #4 | Runtime portability across stacks | in progress, separate thread |

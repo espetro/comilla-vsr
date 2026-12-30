@@ -111,12 +111,42 @@ def transcribe(clip: Path) -> str:
     return " ".join(beam_search(log_probs, config["units"], config["vocab"]))
 
 
+def write_view_eval(run: Path, data: Path, split: str, input_view: str) -> tuple[Path, Path]:
+    """Materialize the eval subset selected by a modality view.
+
+    The harness scans every file in clips_dir, so the filtered view needs its own
+    directory. Symlinks keep the clip bytes in one place while dataset_hash still
+    reads the exact material being scored.
+    """
+    rows = [row for row in lowlabel.load_view_rows(data, input_view) if row["split"] == split]
+    if not rows:
+        raise SystemExit(f"{input_view} view has no {split} rows under {data}")
+    clips_dir = run / f"eval-{input_view}-{split}" / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    references_path = run / f"eval-{input_view}-{split}" / "references.jsonl"
+    for row in rows:
+        source = data / "eval" / split / "clips" / f"{row['id']}.gray"
+        if not source.is_file():
+            raise SystemExit(f"missing eval clip for {row['id']}: {source}")
+        target = clips_dir / source.name
+        if target.exists() or target.is_symlink():
+            continue
+        target.symlink_to(source)
+    references_path.write_text(
+        "".join(json.dumps({"id": row["id"], "text": row["text"]}) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    return clips_dir, references_path
+
+
 def write_suites(run: Path, data: Path, auto_avsr: str) -> None:
     saved = torch.load(run / "weights.pt", map_location="cpu", weights_only=True)
     config = saved["config"]
+    input_view = config.get("input_view", "video")
     modes = ["lexicon", "attention"] if config["decoder"] else ["lexicon"]
     for mode in modes:
         for split in ("seen", "unseen"):
+            clips_dir, references = write_view_eval(run, data, split, input_view)
             name = f"{run.name}-{split}" + ("-attention" if mode == "attention" else "")
             suite = {
                 "id": f"vsr-grid-{name}",
@@ -125,8 +155,8 @@ def write_suites(run: Path, data: Path, auto_avsr: str) -> None:
                 "provenance": {"status": "accepted", "register": "docs/provenance-register.md (GRID, CC BY 4.0)"},
                 "lang": "en",
                 "metric": "wer",
-                "clips_dir": str(data / "eval" / split / "clips"),
-                "references": str(data / "eval" / split / "references.jsonl"),
+                "clips_dir": str(clips_dir),
+                "references": str(references),
                 "backend": {
                     "kind": "command",
                     "command": ["python3", "ops/vsr_train/lowlabel_decode.py"],
@@ -137,8 +167,8 @@ def write_suites(run: Path, data: Path, auto_avsr: str) -> None:
                 },
                 "thresholds": {},
                 "notes": f"{saved['epochs_done']} epochs, from scratch, {config['size']} model, "
-                         f"{config['recipe']} recipe, {config['units']}, teacher={config['teacher']}. "
-                         "A 51-word grammar: not open-vocabulary accuracy.",
+                         f"{config['recipe']} recipe, {config['units']}, teacher={config['teacher']}, "
+                         f"input_view={input_view}. A 51-word grammar: not open-vocabulary accuracy.",
             }
             path = run / f"suite-{name}.json"
             path.write_text(json.dumps(suite, indent=1) + "\n", encoding="utf-8")
